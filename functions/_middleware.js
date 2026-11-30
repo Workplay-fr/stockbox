@@ -54,7 +54,10 @@ export async function onRequest({ request, env, next, waitUntil }) {
     return new Response(r.body, { status: r.status, headers: h });
   }
   if (p.startsWith("/api/")) return new Response(JSON.stringify({ ok: false, erreur: "Session expirée. Rechargez la page pour vous reconnecter." }), { status: 401, headers: { "content-type": "application/json; charset=utf-8" } });
-  return page(p === "/connexion" ? "/" : p + url.search, "", 401);
+  let suiteInit = p === "/connexion" ? "/" : p + url.search;
+  // Première visite sur l'accueil depuis un navigateur qui n'est pas en français : écran et site en anglais.
+  if (suiteInit === "/" && !/^fr\b/i.test(request.headers.get("accept-language") || "fr")) suiteInit = "/en/";
+  return page(suiteInit, "", 401);
 }
 
 function page(suite, erreur, status, email = "", equipe = false) {
@@ -72,7 +75,7 @@ function page(suite, erreur, status, email = "", equipe = false) {
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;font:400 16px/1.55 var(--f);color:#fff;background:#0b2a22 url(/img/facade.webp) center/cover no-repeat;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(6,24,19,.55),rgba(6,24,19,.25) 45%,rgba(6,24,19,.8))}
 main{position:relative;min-height:100%;display:grid;place-items:center;padding:24px}
-.carte{width:min(460px,100%);padding:34px 30px 28px;border-radius:28px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 30px 80px rgba(0,0,0,.35);animation:up .8s cubic-bezier(.22,1,.36,1) both}
+.carte{position:relative;width:min(460px,100%);padding:34px 30px 28px;border-radius:28px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 30px 80px rgba(0,0,0,.35);animation:up .8s cubic-bezier(.22,1,.36,1) both}
 .logo{display:flex;align-items:center;gap:10px;font:700 22px/1 var(--t);letter-spacing:-.01em}
 h1{font:700 clamp(28px,5vw,36px)/1.08 var(--t);letter-spacing:-.02em;margin:22px 0 8px}
 p{margin:0 0 22px;color:rgba(255,255,255,.82)}
@@ -88,8 +91,11 @@ button:hover{filter:brightness(1.06);transform:translateY(-1px)}
 .mdp{display:none;margin-top:14px}.mdp.on{display:flex}
 .note{margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.2);font-size:13px;color:rgba(255,255,255,.72)}
 .note b{color:#fff;font-weight:600}.note a{color:#fff}
+.langue{position:absolute;top:26px;right:26px;display:flex;gap:2px;font:600 11px/1 var(--f);letter-spacing:.12em}
+.langue a{color:rgba(255,255,255,.65);text-decoration:none;padding:7px 8px;border-radius:999px}.langue a:hover{color:#fff}.langue a[aria-current]{color:#1a1205;background:var(--tg)}
 @keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 </style></head><body><main><form class="carte" method="post" action="/connexion" id="f">
+<nav class="langue" aria-label="${T("Langue", "Language")}"><a href="${en ? "/" : sur(suite)}" lang="fr" ${en ? "" : 'aria-current="true"'}>FR</a><a href="${en ? sur(suite) : "/en/"}" lang="en" ${en ? 'aria-current="true"' : ""}>EN</a></nav>
 <div class="logo">${LOGO}StockBox</div>
 <h1>${T("Accès à la démo", "Demo access")}</h1><p>${T("Indiquez votre e-mail professionnel pour visiter le site et voir la vidéo côté exploitant.", "Enter your work email to visit the site and watch the operator-side video.")}</p>
 <div class="champ"><input name="email" type="email" value="${sur(email)}" placeholder="${T("nom@entreprise.fr", "name@company.com")}" autocomplete="email" inputmode="email" aria-label="E-mail" ${equipe ? "" : "required autofocus"}><button type="submit">${T("Entrer", "Enter")}</button></div>
