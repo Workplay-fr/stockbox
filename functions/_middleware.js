@@ -1,5 +1,8 @@
-// Protège tout le site par mot de passe (secret Cloudflare SITE_PASSWORD, second mot de passe facultatif SITE_PASSWORD_2).
+// Accès au site : par e-mail (avec anti-robot Turnstile, vérifié par workplay.fr qui enregistre la visite),
+// ou par mot de passe pour l'équipe (secret SITE_PASSWORD, second mot de passe facultatif SITE_PASSWORD_2).
 // Sans cookie valide : écran d'accès pour les pages, 401 pour /api/*. Les images restent servies pour l'écran d'accès.
+// Les visiteurs entrés par e-mail sont suivis (pages vues, lecture de la vidéo) dans le back-office admin.workplay.fr.
+import { TURNSTILE_SITEKEY, cookieEmail, lireCookieEmail, demanderAcces, suivre, injecter, relaisVu, estPageHtml } from "../lib/demo-acces.mjs";
 const COOKIE = "sb_acces";
 const DUREE = 60 * 60 * 24 * 30;
 
@@ -13,7 +16,7 @@ const lireCookie = (req, nom) => (req.headers.get("cookie") || "").split(/;\s*/)
 const sur = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const versInterne = s => (typeof s === "string" && s.startsWith("/") && !s.startsWith("//") ? s : "/");
 
-export async function onRequest({ request, env, next }) {
+export async function onRequest({ request, env, next, waitUntil }) {
   const url = new URL(request.url), p = url.pathname;
   if (p.startsWith("/img/") || p === "/favicon.svg" || p === "/robots.txt") return next();
   const secrets = [env.SITE_PASSWORD, env.SITE_PASSWORD_2].filter(Boolean);
@@ -24,17 +27,29 @@ export async function onRequest({ request, env, next }) {
   if (p === "/connexion" && request.method === "POST") {
     const f = await request.formData().catch(() => null);
     const suite = versInterne(f && f.get("suite"));
-    if (!secrets.length) return page(suite, "L'accès n'est pas encore configuré. Revenez un peu plus tard.", 503);
-    const saisi = await jeton(String((f && f.get("mot_de_passe")) || ""));
-    const bon = jetons.find(j => egal(saisi, j));
-    if (bon) return new Response(null, { status: 303, headers: { location: suite, "set-cookie": `${COOKIE}=${bon}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
-    await new Promise(r => setTimeout(r, 700));
-    return page(suite, "Ce mot de passe n'est pas le bon.", 401);
+    const mdp = String((f && f.get("mot_de_passe")) || "");
+    const email = String((f && f.get("email")) || "").trim().toLowerCase();
+    if (mdp) {
+      if (!secrets.length) return page(suite, "L'accès n'est pas encore configuré. Revenez un peu plus tard.", 503, email, true);
+      const saisi = await jeton(mdp);
+      const bon = jetons.find(j => egal(saisi, j));
+      if (bon) return new Response(null, { status: 303, headers: { location: suite, "set-cookie": `${COOKIE}=${bon}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
+      await new Promise(r => setTimeout(r, 700));
+      return page(suite, "Ce mot de passe n'est pas le bon.", 401, email, true);
+    }
+    if (!/^[^\s@<>"]{1,64}@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) return page(suite, "Indiquez une adresse e-mail valide.", 400, email);
+    const r = await demanderAcces({ email, site: "stockbox", ts: String((f && f.get("cf-turnstile-response")) || ""), page: suite, req: request });
+    if (!r.ok) return page(suite, r.erreur === "robot" ? "La vérification anti-robot n'a pas abouti. Réessayez." : "L'accès est momentanément indisponible. Réessayez dans un instant.", 403, email);
+    return new Response(null, { status: 303, headers: { location: suite, "set-cookie": `${COOKIE}=${await cookieEmail(secrets[0] || "stockbox", email, r.jeton)}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
   }
 
   const recu = lireCookie(request, COOKIE);
-  if (recu && jetons.some(j => egal(recu, j))) {
-    const r = await next();
+  const acces = recu.startsWith("v2.") ? await lireCookieEmail(secrets[0] || "stockbox", recu) : null;
+  if (acces || (recu && jetons.some(j => egal(recu, j)))) {
+    if (acces && p === "/__vu" && request.method === "POST") return relaisVu(request, acces, "stockbox");
+    if (acces && estPageHtml(request, p)) waitUntil(suivre(acces, "stockbox", { type: "page", chemin: p }));
+    let r = await next();
+    if (acces) r = injecter(r);
     const h = new Headers(r.headers); h.set("x-robots-tag", "noindex, nofollow");
     return new Response(r.body, { status: r.status, headers: h });
   }
@@ -42,38 +57,51 @@ export async function onRequest({ request, env, next }) {
   return page(p === "/connexion" ? "/" : p + url.search, "", 401);
 }
 
-function page(suite, erreur, status) {
+function page(suite, erreur, status, email = "", equipe = false) {
   const en = /^\/en(\/|$)/.test(String(suite || ""));
   const T = (fr, an) => (en ? an : fr);
-  if (en && erreur) erreur = "Incorrect password.";
+  const EN = { "Ce mot de passe n'est pas le bon.": "Incorrect password.", "Indiquez une adresse e-mail valide.": "Please enter a valid email address.", "La vérification anti-robot n'a pas abouti. Réessayez.": "The anti-bot check failed. Please try again.", "L'accès est momentanément indisponible. Réessayez dans un instant.": "Access is temporarily unavailable. Please try again shortly." };
+  if (en && erreur) erreur = EN[erreur] || erreur;
   const html = `<!doctype html><html lang="${en ? "en" : "fr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow"><title>StockBox · ${T("Accès", "Access")}</title><link rel="icon" href="/favicon.svg">
+<meta name="robots" content="noindex, nofollow"><title>StockBox · ${T("Accès à la démo", "Demo access")}</title><link rel="icon" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <style>
 :root{--em:#0F5C45;--em2:#0A4433;--tg:#F28C28;--f:"Instrument Sans",system-ui,sans-serif;--t:"Bricolage Grotesque",var(--f)}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;font:400 16px/1.55 var(--f);color:#fff;background:#0b2a22 url(/img/facade.webp) center/cover no-repeat;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(6,24,19,.55),rgba(6,24,19,.25) 45%,rgba(6,24,19,.8))}
 main{position:relative;min-height:100%;display:grid;place-items:center;padding:24px}
-.carte{width:min(440px,100%);padding:34px 30px 28px;border-radius:28px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 30px 80px rgba(0,0,0,.35);animation:up .8s cubic-bezier(.22,1,.36,1) both}
+.carte{width:min(460px,100%);padding:34px 30px 28px;border-radius:28px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 30px 80px rgba(0,0,0,.35);animation:up .8s cubic-bezier(.22,1,.36,1) both}
 .logo{display:flex;align-items:center;gap:10px;font:700 22px/1 var(--t);letter-spacing:-.01em}
 h1{font:700 clamp(28px,5vw,36px)/1.08 var(--t);letter-spacing:-.02em;margin:22px 0 8px}
 p{margin:0 0 22px;color:rgba(255,255,255,.82)}
 .champ{display:flex;background:#fff;border-radius:999px;padding:5px 5px 5px 20px;gap:6px}
 input{flex:1;min-width:0;border:0;outline:none;font:500 16px/1 var(--f);color:#14231e;background:transparent}
-button{border:0;border-radius:999px;background:var(--tg);color:#1a1205;font:600 15px/1 var(--f);padding:14px 22px;cursor:pointer;transition:transform .2s,filter .2s}
+button{border:0;border-radius:999px;background:var(--tg);color:#1a1205;font:600 15px/1 var(--f);padding:14px 22px;cursor:pointer;transition:transform .2s,filter .2s;white-space:nowrap}
 button:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.ts{margin-top:12px;min-height:0}
 .err{min-height:1.4em;margin:10px 4px 0;color:#FFD3AE;font-size:14px}
+.rgpd{margin:4px 4px 0;font-size:12.5px;color:rgba(255,255,255,.66)}
+.equipe{background:none;border:0;padding:0;margin-top:14px;color:rgba(255,255,255,.7);font:400 13px/1.4 var(--f);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.equipe:hover{color:#fff;transform:none}
+.mdp{display:none;margin-top:14px}.mdp.on{display:flex}
 .note{margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.2);font-size:13px;color:rgba(255,255,255,.72)}
 .note b{color:#fff;font-weight:600}.note a{color:#fff}
 @keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-</style></head><body><main><form class="carte" method="post" action="/connexion">
+</style></head><body><main><form class="carte" method="post" action="/connexion" id="f">
 <div class="logo">${LOGO}StockBox</div>
-<h1>${T("Accès à la démo", "Demo access")}</h1><p>${T("Ce site de démonstration est accessible sur invitation. Saisissez le mot de passe qui vous a été communiqué.", "This demo website is invitation only. Enter the password you were given.")}</p>
-<div class="champ"><input name="mot_de_passe" type="password" placeholder="${T("Mot de passe", "Password")}" autocomplete="current-password" required autofocus aria-label="${T("Mot de passe", "Password")}"><button type="submit">${T("Entrer", "Enter")}</button></div>
+<h1>${T("Accès à la démo", "Demo access")}</h1><p>${T("Indiquez votre e-mail professionnel pour visiter le site et voir la vidéo côté exploitant.", "Enter your work email to visit the site and watch the operator-side video.")}</p>
+<div class="champ"><input name="email" type="email" value="${sur(email)}" placeholder="${T("nom@entreprise.fr", "name@company.com")}" autocomplete="email" inputmode="email" aria-label="E-mail" ${equipe ? "" : "required autofocus"}><button type="submit">${T("Entrer", "Enter")}</button></div>
+<div class="ts cf-turnstile" data-sitekey="${TURNSTILE_SITEKEY}" data-theme="dark" data-appearance="interaction-only" data-size="flexible"></div>
 <input type="hidden" name="suite" value="${sur(suite)}"><p class="err" role="alert">${sur(erreur)}</p>
-<div class="note"><b>Un lieu imaginaire.</b> StockBox est un centre de self-stockage fictif. Disponibilités, réservations et contrats fonctionnent avec <b>Nexudus</b>, la plateforme de gestion utilisée par plus de 4 000 espaces dans 90 pays. <a href="https://nexudus.com" target="_blank" rel="noopener">Découvrir Nexudus</a></div>
-</form></main></body></html>`;
+<p class="rgpd">${T("Votre e-mail sert uniquement à vous donner accès à la démonstration et à vous recontacter à ce sujet. Vous recevrez un e-mail avec les liens des deux démonstrateurs.", "Your email is only used to give you access to the demo and to contact you about it. You will receive an email with links to both demos.")}</p>
+<button class="equipe" type="button" id="eq">${T("Accès équipe : mot de passe", "Team access: password")}</button>
+<div class="champ mdp ${equipe ? "on" : ""}" id="mdp"><input name="mot_de_passe" type="password" placeholder="${T("Mot de passe", "Password")}" autocomplete="current-password" aria-label="${T("Mot de passe", "Password")}"><button type="submit">OK</button></div>
+<div class="note"><b>${T("Un lieu imaginaire.", "An imaginary place.")}</b> ${T("StockBox est un centre de self-stockage fictif. Disponibilités, réservations et contrats fonctionnent avec", "StockBox is a fictional self-storage centre. Availability, bookings and contracts run on")} <b>Nexudus</b>${T(", la plateforme de gestion utilisée par plus de 4 000 espaces dans 90 pays.", ", the management platform used by more than 4,000 spaces in 90 countries.")} <a href="https://nexudus.com" target="_blank" rel="noopener">${T("Découvrir Nexudus", "Discover Nexudus")}</a></div>
+</form></main>
+<script>document.getElementById("eq").addEventListener("click",()=>{const m=document.getElementById("mdp");m.classList.toggle("on");if(m.classList.contains("on")){document.querySelector("[name=email]").removeAttribute("required");m.querySelector("input").focus()}})</script>
+</body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
 }
 const LOGO = `<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg>`;
