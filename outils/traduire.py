@@ -109,6 +109,9 @@ T = [
     ("<summary>Comment résilier ?</summary><p>Depuis votre espace client ou à l'accueil, en prévenant <span data-preavis>15</span> jours avant la fin du mois.</p>",
      '<summary>How do I cancel?</summary><p>From your account or at reception, giving <span data-preavis>15</span> days\' notice before the end of the month.</p>'),
     # Pied de page
+    ('<a class="autre-demo" href="https://bdl.workplay.fr/"', '<a class="autre-demo" href="https://bdl.workplay.fr/en/"'),
+    ('<span class="ad-label">Autre démonstrateur</span><span class="ad-titre">Bureau des Légendes, coworking</span><span class="ad-sous">Le même principe pour un coworking : plan du plateau, salles de réunion et devis, tout relié à Nexudus.</span>',
+     '<span class="ad-label">Another demo</span><span class="ad-titre">Bureau des Légendes, coworking</span><span class="ad-sous">The same idea for a coworking space: floor plan, meeting rooms and quotes, all connected to Nexudus.</span>'),
     ('<p class="grand">Votre box vous attend.</p>', '<p class="grand">Your unit is waiting.</p>'),
     ("<p class=\"note\">StockBox est un centre de self-stockage imaginaire, créé pour une démonstration. Disponibilités, réservations et contrats sont gérés dans <a href=\"https://nexudus.com\" target=\"_blank\" rel=\"noopener\">Nexudus</a> ; le paiement est simulé. <button class=\"lien-note\" type=\"button\" data-accueil>Comment ça marche</button> · <a href=\"/deconnexion\">Quitter la démo</a></p>",
      '<p class="note">StockBox is an imaginary self-storage centre, built for a demo. Availability, bookings and contracts are managed in <a href="https://nexudus.com" target="_blank" rel="noopener">Nexudus</a>; payment is simulated. <button class="lien-note" type="button" data-accueil>How it works</button> · <a href="/deconnexion">Leave the demo</a></p>'),

@@ -93,6 +93,8 @@ button:hover{filter:brightness(1.06);transform:translateY(-1px)}
 .note b{color:#fff;font-weight:600}.note a{color:#fff}
 .langue{position:absolute;top:26px;right:26px;display:flex;gap:2px;font:600 11px/1 var(--f);letter-spacing:.12em}
 .langue a{color:rgba(255,255,255,.65);text-decoration:none;padding:7px 8px;border-radius:999px}.langue a:hover{color:#fff}.langue a[aria-current]{color:#1a1205;background:var(--tg)}
+.autre{display:flex;align-items:center;gap:12px;margin-top:16px;padding:8px 12px 8px 8px;border-radius:16px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8);font-size:13px;text-decoration:none;transition:background .2s}
+.autre:hover{background:rgba(255,255,255,.16);color:#fff}.autre img{width:56px;height:38px;object-fit:cover;border-radius:10px;flex:none}.autre b{color:#fff;font-weight:600}.autre i{margin-left:auto;font-style:normal;color:var(--tg)}
 @keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 </style></head><body><main><form class="carte" method="post" action="/connexion" id="f">
 <nav class="langue" aria-label="${T("Langue", "Language")}"><a href="${en ? "/" : sur(suite)}" lang="fr" ${en ? "" : 'aria-current="true"'}>FR</a><a href="${en ? sur(suite) : "/en/"}" lang="en" ${en ? 'aria-current="true"' : ""}>EN</a></nav>
@@ -105,6 +107,7 @@ button:hover{filter:brightness(1.06);transform:translateY(-1px)}
 <button class="equipe" type="button" id="eq">${T("Accès équipe : mot de passe", "Team access: password")}</button>
 <div class="champ mdp ${equipe ? "on" : ""}" id="mdp"><input name="mot_de_passe" type="password" placeholder="${T("Mot de passe", "Password")}" autocomplete="current-password" aria-label="${T("Mot de passe", "Password")}"><button type="submit">OK</button></div>
 <div class="note"><b>${T("Un lieu imaginaire.", "An imaginary place.")}</b> ${T("StockBox est un centre de self-stockage fictif. Disponibilités, réservations et contrats fonctionnent avec", "StockBox is a fictional self-storage centre. Availability, bookings and contracts run on")} <b>Nexudus</b>${T(", la plateforme de gestion utilisée par plus de 4 000 espaces dans 90 pays.", ", the management platform used by more than 4,000 spaces in 90 countries.")} <a href="https://nexudus.com" target="_blank" rel="noopener">${T("Découvrir Nexudus", "Discover Nexudus")}</a></div>
+<a class="autre" href="https://bdl.workplay.fr/${en ? "en/" : ""}" target="_blank" rel="noopener"><img src="https://bdl.workplay.fr/img/entree.webp" alt="" width="64" height="44"><span>${T("Voir aussi", "See also")} <b>${T("Bureau des Légendes, la démo coworking", "Bureau des Légendes, the coworking demo")}</b></span><i aria-hidden="true">→</i></a>
 </form></main>
 <script>document.getElementById("eq").addEventListener("click",()=>{const m=document.getElementById("mdp");m.classList.toggle("on");if(m.classList.contains("on")){document.querySelector("[name=email]").removeAttribute("required");m.querySelector("input").focus()}})</script>
 </body></html>`;
