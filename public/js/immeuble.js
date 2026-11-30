@@ -1,6 +1,7 @@
 // Étape 3 : l'immeuble en grand. Pile des trois niveaux, ascenseur pour changer d'étage, zoom et déplacement dans l'étage,
 // boxes allumés selon leur état réel dans Nexudus, box conseillé mis en avant.
-import { $, $$, L, EN, el, NS, G, esc, eur, S, NOMS, COURT, TAILLES, LIBELLE, IDEAL, boxes, libres, libresTotal, prix, volumeTaille, preavis, boxParId, boxConseille, reduit, nomBox } from "./commun.js?v=20261124102544";
+import { $, $$, L, EN, el, NS, G, esc, eur, S, NOMS, COURT, TAILLES, LIBELLE, IDEAL, boxes, libres, libresTotal, prix, volumeTaille, preavis, boxParId, boxConseille, reduit, nomBox } from "./commun.js?v=20261130171657";
+import { synchroTaille } from "./tailles.js?v=20261130171657";
 
 let zone, scene, pileIn, bulle, onReserver = () => {};
 const V = { mode: "pile", etage: null, z: 1, x: 0, y: 0 };
@@ -62,6 +63,7 @@ function placer(anime = true) {
 
 export function entrer(taille, anime = true) {
   S.filtre = taille || null;
+  synchroTaille(S.filtre);
   if (S.choix && S.filtre && S.choix.taille !== S.filtre) S.choix = null;
   S.reco = S.filtre ? boxConseille(S.filtre) : null;
   mesurer(); V.mode = "pile"; V.etage = null; recentrer(false); placer(false);
@@ -91,7 +93,7 @@ function peindre() {
 
 // Choix de la taille : une seule fonction, utilisée par la carte de droite (ordinateur) et le menu (mobile).
 export function filtrer(t) {
-  S.filtre = t; if (S.choix && t && S.choix.taille !== t) S.choix = null; S.reco = t ? boxConseille(t) : null;
+  S.filtre = t; synchroTaille(t); if (S.choix && t && S.choix.taille !== t) S.choix = null; S.reco = t ? boxConseille(t) : null;
   peindre(); fiche(); vague();
 }
 // Liste des tailles : nom, prix par mois, nombre de libres.
@@ -236,7 +238,7 @@ function prisme(survolB) {
 }
 
 export function choisir(b, parClic) {
-  S.choix = boxParId(b.id);
+  S.choix = boxParId(b.id); synchroTaille(S.choix?.taille);
   if (V.mode !== "etage" || V.etage !== S.choix.etage) { ouvrir(S.choix.etage); setTimeout(() => choisir(b, parClic), 650); return; }
   peindre(); fiche(true); centrerSur(S.choix);
 }
