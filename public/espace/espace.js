@@ -26,6 +26,7 @@ if (h < 6 || h >= 22) document.querySelectorAll("[data-ouvert]").forEach(e => { 
 async function api(corps) {
   const r = await fetch("/api/espace", corps ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) } : {});
   const d = await r.json().catch(() => ({ ok: false, erreur: "Réponse illisible." }));
+  if (d.connexion) { location.replace("/espace/connexion/?suite=" + encodeURIComponent(location.hash || "")); throw new Error("Connexion requise"); }
   if (!d.ok) throw new Error(d.erreur || "Erreur");
   return d;
 }

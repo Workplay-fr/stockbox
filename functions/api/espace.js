@@ -1,6 +1,5 @@
 // /api/espace : l'espace client StockBox, lu et écrit en direct dans Nexudus.
-// Qui est le client ? Celui qui vient de réserver sur le site (cookie signé sb_client posé par /api/reserver),
-// sinon un client de démonstration fixe (Camille Laurent, box 220).
+// Qui est le client ? Le cookie signé sb_client, posé par /api/reserver après une réservation ou par /api/connexion.
 //   GET                         → box, contrat, assurance, factures, dernier passage, prochaine venue
 //   POST { action: "ouvrir" }   → passage (check-in) enregistré sur la fiche du client
 //   POST { action: "venue" }    → produits vendus (facturés) + chariot et quai réservés sur le créneau
@@ -119,7 +118,9 @@ async function venue(env, id, d) {
 
 export async function onRequestGet({ request, env }) {
   if (!pret(env)) return err(503, "L'espace client n'est pas encore relié à Nexudus.");
-  try { return json(200, await etat(env, await qui(request, env))); }
+  const id = await qui(request, env);
+  if (!id) return json(401, { ok: false, connexion: true, erreur: "Connectez-vous pour voir votre espace." });
+  try { return json(200, await etat(env, id)); }
   catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant."); }
 }
 
@@ -128,6 +129,7 @@ export async function onRequestPost({ request, env }) {
   if (limite(request, "espace", 30, 10 * 60e3)) return err(429, "Trop d'actions d'un coup. Patientez quelques minutes.");
   let d; try { d = await request.json(); } catch { return err(400, "Demande illisible."); }
   const id = await qui(request, env);
+  if (!id) return json(401, { ok: false, connexion: true, erreur: "Connectez-vous pour continuer." });
   try {
     if (d.action === "ouvrir") {
       const maintenant = new Date();

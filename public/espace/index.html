@@ -8,14 +8,14 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=1">
+<link rel="stylesheet" href="/espace/espace.css?v=2">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
 
 <header class="haut-m">
   <a class="marque" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg>StockBox</a>
-  <span class="pill" data-ouvert><span class="pt"></span><span>Ouvert</span></span>
+  <span style="display:flex;gap:8px;align-items:center"><span class="pill" data-ouvert><span class="pt"></span><span>Ouvert</span></span><a class="pill" href="/api/connexion?sortir" aria-label="Se déconnecter" style="padding:8px 10px;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a></span>
 </header>
 
 <div class="app">
@@ -29,6 +29,7 @@
       <div class="grp">Compte</div>
       <a class="nv" href="#contrat" data-vers="factures"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>Factures<span class="ext">Nexudus</span></a>
       <a class="nv" href="/#atlas"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Parler à Atlas</a>
+      <a class="nv" href="/api/connexion?sortir"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Se déconnecter</a>
     </nav>
     <div class="mini gl">
       <small data-t="mini-box">Votre box</small>
@@ -39,7 +40,7 @@
 
   <main class="vue" id="vue">
     <div class="bandeau" id="bandeau-demo" hidden>
-      <span>Vous voyez le compte de démonstration de Camille. Réservez un box sur le site pour voir le vôtre ici.</span>
+      <span>Vous êtes sur le compte de démonstration de Camille. Réservez un box sur le site pour retrouver le vôtre ici.</span>
       <a href="/#choisir">Choisir un box</a>
     </div>
 
@@ -155,6 +156,6 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=1"></script>
+<script type="module" src="/espace/espace.js?v=2"></script>
 </body>
 </html>
