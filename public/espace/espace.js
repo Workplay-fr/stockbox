@@ -1,0 +1,168 @@
+// Espace client StockBox : tout est lu et écrit dans Nexudus via /api/espace (voir functions/api/espace.js).
+const $ = s => document.querySelector(s);
+const T = (k, v) => document.querySelectorAll(`[data-t="${k}"]`).forEach(e => { e.textContent = v; });
+const eur = v => (Number.isInteger(v) ? v : v.toFixed(2).replace(".", ",")) + " €";
+const jour = d => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+const heure = d => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", "h");
+const quandDit = d => { const x = new Date(d), j = Math.floor((Date.now() - x) / 864e5); return (j < 1 && new Date().toDateString() === x.toDateString() ? "Aujourd'hui" : j < 2 ? "Hier" : x.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }).replace(/^./, c => c.toUpperCase())) + " " + heure(d); };
+const OK = t => `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>${t}</span></div>`;
+const KO = t => `<div class="ko">${t}</div>`;
+let E = null;
+
+// ---------- Navigation ----------
+const pages = ["box", "venue", "contrat"];
+function montrer() {
+  const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "box";
+  document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
+  document.querySelectorAll(".nv[data-p]").forEach(a => a.classList.toggle("on", a.dataset.p === p));
+}
+addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); }); montrer();
+document.querySelector('[data-vers="factures"]').addEventListener("click", () => setTimeout(() => $("#factures").scrollIntoView({ behavior: "smooth" }), 50));
+
+// Centre ouvert de 6h à 22h, heure de Paris.
+const h = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Paris" }).format(new Date()));
+if (h < 6 || h >= 22) document.querySelectorAll("[data-ouvert]").forEach(e => { e.querySelector("span:last-child").textContent = e.classList.contains("kick") ? "Centre fermé · accès 6h – 22h" : "Fermé"; e.querySelector(".pt").style.background = "#FF8A7A"; });
+
+async function api(corps) {
+  const r = await fetch("/api/espace", corps ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) } : {});
+  const d = await r.json().catch(() => ({ ok: false, erreur: "Réponse illisible." }));
+  if (!d.ok) throw new Error(d.erreur || "Erreur");
+  return d;
+}
+
+// ---------- Plan de l'étage ----------
+async function plan(etage, nom) {
+  if (etage == null) return;
+  const z = await fetch("/data/zones.json").then(r => r.json()).catch(() => null);
+  const p = z && z.etages[etage] && z.etages[etage][nom];
+  $("#plan").innerHTML = `<img src="/img/etage-${etage}.webp" alt="" width="1536" height="1024">` + (p ? `<svg viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><polygon class="cible" points="${p.map(q => q.join(",")).join(" ")}"/></svg>` : "");
+}
+
+// ---------- Remplissage ----------
+function remplir(e) {
+  E = e;
+  $("#bandeau-demo").hidden = !e.demo;
+  T("prenom", e.client.prenom ? " " + e.client.prenom : "");
+  T("box", e.box.nom || "—");
+  const t = e.box.taille === "C" ? "Casier" : e.box.taille + " m²";
+  T("box-detail", `${t} · ${e.box.etageNom || ""}`);
+  T("plan-titre", `${e.box.etageNom}, box ${e.box.nom}`);
+  T("mini-box", `Box ${e.box.nom} · ${t}`);
+  T("mini-loyer", `${eur(e.contrat.loyer)} par mois`);
+  T("maj", "à " + heure(e.maj));
+  T("assurance-pill", e.assurance ? `Assuré · ${e.assurance.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "")}` : "Sans assurance StockBox");
+  T("passage", e.dernierPassage ? quandDit(e.dernierPassage) : "Aucun pour l'instant");
+  T("passage-detail", e.dernierPassage ? "Enregistré dans Nexudus" : "Ouvrez votre box pour en créer un");
+  T("echeance", e.contrat.prochaineEcheance ? `${eur(e.contrat.prix || e.contrat.loyer)} · ${jour(e.contrat.prochaineEcheance)}` : eur(e.contrat.loyer));
+  T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : "Prélèvement automatique");
+  if (e.prochaineVenue) { T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(e.prochaineVenue.debut)} · ${heure(e.prochaineVenue.debut)}`); T("venue-detail", "Chariot réservé dans Nexudus"); }
+  T("venue-kick", `Box ${e.box.nom} · Saint-Ouen`);
+  T("depuis", `Depuis le ${jour(e.contrat.debut)} · sans engagement`);
+  T("formule", e.box.formule || "");
+  T("preavis", e.contrat.fin ? `Fin le ${jour(e.contrat.fin)}` : `${e.contrat.preavisJours} jours`);
+  if (e.plusGrand) {
+    T("plus-texte", `Le box ${e.plusGrand.nom} (${e.plusGrand.taille} m², ${e.plusGrand.etage == e.box.etage ? "même étage" : "étage " + e.plusGrand.etage}) est libre en ce moment, à ${eur(e.plusGrand.prix)} par mois, soit ${eur(e.plusGrand.ecart)} de plus. Nous y déplaçons vos affaires.`);
+    T("plus-bouton", `Demander le box ${e.plusGrand.nom}`);
+  } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
+  T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
+  $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
+  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span></span><span style="display:flex;gap:10px;align-items:center"><b style="font-weight:600">${eur(f.total)}</b><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : "À payer"}</span></span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
+  T("cp-texte", `Votre contrat prendra fin dans ${e.contrat.preavisJours} jours. La demande arrive dans le CRM StockBox${e.demo ? " (sur ce compte de démonstration, le contrat reste actif)" : " et la date de fin est posée sur votre contrat dans Nexudus"}.`);
+}
+
+async function charger() {
+  try { remplir(await api()); }
+  catch (er) { $("#vue").insertAdjacentHTML("afterbegin", KO(`Impossible de lire votre espace : ${er.message}`)); }
+}
+charger();
+
+// ---------- Ouvrir mon box ----------
+$("#ouvrir").addEventListener("click", async ev => {
+  const b = ev.currentTarget; b.disabled = true;
+  try { const d = await api({ action: "ouvrir" }); $("#ouvrir-retour").innerHTML = OK(`Box ouvert à ${heure(d.quand)}. Le passage est enregistré dans Nexudus.`); T("passage", quandDit(d.quand)); T("passage-detail", "Enregistré dans Nexudus"); }
+  catch (er) { $("#ouvrir-retour").innerHTML = KO(er.message); }
+  setTimeout(() => { b.disabled = false; }, 4000);
+});
+
+// ---------- Préparer ma venue ----------
+const J = Array.from({ length: 4 }, (_, i) => { const d = new Date(Date.now() + (i + 1) * 864e5); return { iso: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d), j: d.toLocaleDateString("fr-FR", { weekday: "short", timeZone: "Europe/Paris" }).replace(".", "").replace(/^./, c => c.toUpperCase()) + ".", n: Number(new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "Europe/Paris" }).format(d)) }; });
+const C = ["8h–10h", "10h–12h", "14h–16h", "18h–20h"];
+const P = [
+  { k: "cartons", n: "Cartons moyens", s: "2,50 € pièce", p: 2.5, q: 5 },
+  { k: "ruban", n: "Ruban adhésif et marqueur", s: "4,90 €", p: 4.9, q: 1 },
+  { k: "bulle", n: "Papier bulle, 10 m", s: "7,90 €", p: 7.9, q: 0 },
+  { k: "chariot", n: "Chariot et diable", s: "Offert, réservé à votre nom", p: 0, q: 1, un: 1 },
+  { k: "quai", n: "Quai de chargement", s: "Offert, 30 minutes réservées", p: 0, q: 0, un: 1 },
+  { k: "van", n: "Utilitaire 12 m³", s: "39 € les 3 heures", p: 39, q: 0, un: 1 },
+  { k: "aide", n: "Aide au chargement", s: "35 € l’heure, un agent vous aide", p: 35, q: 0 },
+];
+let j = 0, c = 1;
+function rendre() {
+  $("#jours").innerHTML = J.map((d, i) => `<button type="button" class="chip" aria-pressed="${i === j}" data-j="${i}"><span class="j">${d.j}</span><span class="d">${d.n}</span></button>`).join("");
+  $("#creneaux").innerHTML = C.map((t, i) => `<button type="button" class="chip" aria-pressed="${i === c}" data-c="${i}">${t}</button>`).join("");
+  $("#produits").innerHTML = P.map((x, i) => `<div class="prod gl"><div style="flex:1"><b>${x.n}</b><div class="mute" style="font-size:13.5px;margin-top:3px">${x.s}</div></div><div class="act">${x.q
+    ? `<span class="pas"><button type="button" aria-label="Retirer" data-m="${i}">−</button><span>${x.q}</span><button type="button" aria-label="Ajouter" data-a="${i}">+</button></span>`
+    : `<button type="button" class="ajout" data-a="${i}">${x.un ? "Réserver" : "Ajouter"}</button>`}</div></div>`).join("");
+  const pris = P.filter(x => x.q);
+  $("#lignes").innerHTML = pris.map(x => `<div class="l"><span>${x.un ? "" : x.q + " × "}${x.n}</span><b style="font-weight:600">${x.p ? eur(x.p * x.q) : "Offert"}</b></div>`).join("") || '<div class="mute">Rien pour l’instant.</div>';
+  $("#total").textContent = eur(P.reduce((a, x) => a + x.p * x.q, 0));
+  $("#quand").textContent = `${J[j].j} ${J[j].n}, ${C[c]}`;
+  $("#confirmer").disabled = !pris.length;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#p-venue button"); if (!b || b.id === "confirmer") return;
+  if (b.dataset.j) j = +b.dataset.j;
+  else if (b.dataset.c) c = +b.dataset.c;
+  else if (b.dataset.a) { const x = P[+b.dataset.a]; x.q = x.un ? 1 : x.q + 1; }
+  else if (b.dataset.m) { const x = P[+b.dataset.m]; x.q = Math.max(0, x.q - 1); }
+  else return;
+  $("#venue-retour").innerHTML = ""; rendre();
+});
+rendre();
+$("#confirmer").addEventListener("click", async ev => {
+  const b = ev.currentTarget; b.disabled = true; b.textContent = "Enregistrement dans Nexudus…";
+  try {
+    const d = await api({ action: "venue", jour: J[j].iso, creneau: c, articles: Object.fromEntries(P.map(x => [x.k, x.q])) });
+    const n = d.faits.length;
+    $("#venue-retour").innerHTML = OK(`C'est noté pour ${J[j].j.toLowerCase()} ${J[j].n}, ${C[c]}. ${n} ligne${n > 1 ? "s" : ""} enregistrée${n > 1 ? "s" : ""} dans Nexudus${d.ratés.length ? `, ${d.ratés.length} refusée${d.ratés.length > 1 ? "s" : ""} (créneau déjà pris ?)` : ""}.`);
+    T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(d.debut)} · ${heure(d.debut)}`); T("venue-detail", "Enregistrée dans Nexudus");
+  } catch (er) { $("#venue-retour").innerHTML = KO(er.message); }
+  b.textContent = "Confirmer ma venue"; b.disabled = false;
+});
+
+// ---------- Contrat ----------
+$("#agrandir").addEventListener("click", async ev => {
+  const b = ev.currentTarget; b.disabled = true;
+  try { await api({ action: "demande", sujet: "agrandir" }); $("#agrandir-retour").innerHTML = OK("Demande envoyée. Elle apparaît dans le CRM StockBox, l'équipe vous rappelle pour fixer le déménagement."); }
+  catch (er) { $("#agrandir-retour").innerHTML = KO(er.message); b.disabled = false; }
+});
+$("#assurances").addEventListener("click", async e => {
+  const b = e.target.closest("[data-assur]"); if (!b) return;
+  $("#assurances").querySelectorAll("button").forEach(x => { x.disabled = true; });
+  try { await api({ action: "demande", sujet: "assurance", assurance: b.dataset.assur }); $("#assur-retour").innerHTML = OK("Demande envoyée dans le CRM StockBox. La nouvelle couverture sera ajoutée à votre contrat."); }
+  catch (er) { $("#assur-retour").innerHTML = KO(er.message); $("#assurances").querySelectorAll("button").forEach(x => { x.disabled = false; }); }
+});
+$("#preavis").addEventListener("click", e => { e.preventDefault(); if (E) $("#conf-preavis").showModal(); });
+$("#conf-preavis").addEventListener("close", async () => {
+  if ($("#conf-preavis").returnValue !== "oui") return;
+  try { const d = await api({ action: "preavis" }); T("preavis", `Fin le ${jour(d.fin)}`); if (d.applique) T("echeance-detail", `Fin du contrat le ${jour(d.fin)}`); }
+  catch (er) { T("preavis", er.message); }
+});
+
+// ---------- Inventaire (gardé sur l'appareil : Nexudus n'a pas d'équivalent) ----------
+const CLE = "sb-inventaire";
+const lireInv = () => { try { return JSON.parse(localStorage.getItem(CLE)) || ["Vélo", "Cartons de livres", "Canapé"]; } catch { return ["Vélo", "Cartons de livres", "Canapé"]; } };
+function inventaire() {
+  const l = lireInv();
+  $("#inventaire").innerHTML = l.map((o, i) => `<span title="Cliquer pour retirer" data-i="${i}" style="cursor:pointer">${o.replace(/[<>&]/g, "")}</span>`).join("");
+}
+$("#inv-form").addEventListener("submit", e => {
+  e.preventDefault(); const v = $("#inv-objet").value.trim(); if (!v) return;
+  const l = lireInv(); l.push(v.slice(0, 40)); try { localStorage.setItem(CLE, JSON.stringify(l.slice(-24))); } catch {}
+  $("#inv-objet").value = ""; inventaire();
+});
+$("#inventaire").addEventListener("click", e => { const s = e.target.closest("[data-i]"); if (!s) return; const l = lireInv(); l.splice(+s.dataset.i, 1); try { localStorage.setItem(CLE, JSON.stringify(l)); } catch {} inventaire(); });
+inventaire();
+
+// Plan, une fois l'état connu.
+const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.box.etage, E.box.nom); } }, 200);

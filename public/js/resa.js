@@ -1,6 +1,6 @@
 // Réservation dans la page : une question par écran, un toucher pour répondre, le ticket se remplit à gauche.
 // Paiement simulé ; client, contrat, box, assurance et frais sont créés pour de vrai dans Nexudus (/api/reserver).
-import { $, $$, el, G, esc, eur, S, L, EN, LOC, NOMS, LIBELLE, prix, preavis, reduit, nomBox } from "./commun.js?v=20261130172948";
+import { $, $$, el, G, esc, eur, S, L, EN, LOC, NOMS, LIBELLE, prix, preavis, reduit, nomBox } from "./commun.js?v=20261204162152";
 
 const PORTAIL = "https://stockbox.nexudus.site/stockbox/login?redirectTo=%252Fstockbox%252Fuser%252Fdashboard%252Fpersonal";
 const PROMO = L("Code promo", "Promo code");
@@ -177,7 +177,7 @@ export function finale(d, versImmeuble, fermer) {
     <div class="code" aria-label="${L("Code d'accès de démonstration", "Demo access code")} ${code}">${[...code].map(() => "<span>0</span>").join("")}</div>
     <p style="font-size:14px">${L("Code d'accès de démonstration. Le vrai arrive par e-mail la veille.", "Demo access code. The real one arrives by email the day before.")}</p>
     <p class="ref">${L(`Réservation ${esc(d.reference)}. Client, contrat et box attribué créés dans Nexudus.`, `Booking ${esc(d.reference)}. Customer, contract and assigned unit created in Nexudus.`)}</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn btn-tg" type="button" id="fin-agenda">${L("Ajouter à mon agenda", "Add to my calendar")}</button><a class="btn" style="background:rgba(255,255,255,.12);color:#fff" href="https://www.google.com/maps/search/?api=1&query=Puces+de+Saint-Ouen" target="_blank" rel="noopener">${L("Itinéraire", "Directions")}</a><a class="btn" style="background:rgba(255,255,255,.12);color:#fff" href="${PORTAIL}" target="_blank" rel="noopener">${L("Mon espace client", "My account")}</a></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn btn-tg" type="button" id="fin-agenda">${L("Ajouter à mon agenda", "Add to my calendar")}</button><a class="btn" style="background:rgba(255,255,255,.12);color:#fff" href="https://www.google.com/maps/search/?api=1&query=Puces+de+Saint-Ouen" target="_blank" rel="noopener">${L("Itinéraire", "Directions")}</a><a class="btn" style="background:rgba(255,255,255,.12);color:#fff" href="/espace/">${L("Mon espace client", "My account")}</a></div>
     <button class="lien" style="color:rgba(255,255,255,.7);margin-top:18px" type="button" id="fin-imm">${L("Voir mon box dans l'immeuble", "See my unit in the building")}</button>`;
   $("#fin-imm").onclick = versImmeuble; $("#fin-agenda").onclick = () => agenda(d);
   const tl = G.timeline();

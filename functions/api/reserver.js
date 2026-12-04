@@ -1,6 +1,7 @@
 // POST /api/reserver : réservation d'un box depuis le site. Le paiement affiché est simulé : aucune donnée bancaire n'est reçue ici.
 // Dans Nexudus : fiche client (avec compte portail), contrat de la formule de la taille, box attribué au contrat,
 // assurance en produit mensuel du contrat, frais de dossier et accessoires en frais uniques, premier mois offert avec BIENVENUE.
+import { cookieClient } from "../../lib/client.js";
 import { catalogue, oublier, nx, contact, pret, json, nettoie, emailValide, limite, isoZ, CFG, CODE_PROMO } from "../../lib/nexudus.js";
 
 const err = (s, m) => json(s, { ok: false, erreur: m });
@@ -71,7 +72,9 @@ export async function onRequestPost({ request, env }) {
     const premierMois = promo ? 0 : formule.prix;
     const mensuel = formule.prix + (assurance ? assurance.prix : 0);
     const aPayer = premierMois + (assurance ? assurance.prix : 0) + c.produits.fraisDossier.prix + accessoires.reduce((s, a) => s + a.prix, 0);
-    return json(200, { ok: true, reference, box: { nom: box.nom, etage, taille: box.taille }, debut, mensuel, aPayer, promo, contrat: idContrat });
+    const rep = json(200, { ok: true, reference, box: { nom: box.nom, etage, taille: box.taille }, debut, mensuel, aPayer, promo, contrat: idContrat });
+    rep.headers.append("set-cookie", await cookieClient(env, client.id, idContrat));   // l'espace client affichera ce box
+    return rep;
   } catch (e) {
     console.error("reserver", e.message);
     if (/invalid email/i.test(e.message)) return err(400, "Cette adresse e-mail n'est pas acceptée. Vérifiez-la ou utilisez-en une autre.");
