@@ -129,6 +129,19 @@ async function venue(env, id, d) {
   return { faits, ratés, debut: isoZ(debut), fin: isoZ(fin) };
 }
 
+// ---------- Mon compte (fiche client Nexudus) ----------
+const CHAMPS = {   // champ de l'espace → champ Nexudus, longueur maxi
+  nom: ["FullName", 80], telephone: ["MobilePhone", 30], societe: ["CompanyName", 120], adresse: ["Address", 200], cp: ["PostCode", 12], ville: ["CityName", 80],
+  factNom: ["BillingName", 120], factEmail: ["BillingEmail", 160], tva: ["TaxIDNumber", 40],
+};
+const PREFS = { avisFacture: "NotifyOnNewInvoice", avisPaiement: "NotifyOnNewPayment", avisEchec: "NotifyOnFailedPayment" };
+function profil(c) {
+  const p = { email: c.Email, depuis: z(c.RegistrationDate || c.CreatedOn), reference: c.Id, paiement: c.CardNumber ? `Carte ${c.CardNumber}` : c.EnableGoCardlessPayments ? "Prélèvement SEPA" : null };
+  for (const [k, [n]] of Object.entries(CHAMPS)) p[k] = c[n] || "";
+  for (const [k, n] of Object.entries(PREFS)) p[k] = !!c[n];
+  return p;
+}
+
 // ---------- FAQ (articles de la localisation dans Nexudus, ceux du portail et de l'IA) ----------
 let faqCache = null, faqT = 0;
 async function faq(env) {
@@ -163,6 +176,10 @@ export async function onRequestGet({ request, env }) {
   if (!pret(env)) return err(503, "L'espace client n'est pas encore relié à Nexudus.");
   const id = await qui(request, env);
   if (!id) return json(401, { ok: false, connexion: true, erreur: "Connectez-vous pour voir votre espace." });
+  if (new URL(request.url).searchParams.has("compte")) {
+    try { return json(200, { ok: true, demo: id.demo, compte: profil(await lire(env, `/spaces/coworkers/${id.client}`)) }); }
+    catch (e) { console.error("compte", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
+  }
   if (new URL(request.url).searchParams.has("aide")) {
     try { return json(200, { ok: true, departements: AIDE, faq: await faq(env), tickets: await tickets(env, id) }); }
     catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
@@ -204,6 +221,25 @@ export async function onRequestPost({ request, env }) {
       await carteCrm(env, id, `Préavis : box ${String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0]}`, `Préavis donné depuis l'espace client. Fin souhaitée le ${finJour.slice(0, 10).split("-").reverse().join("/")}.${id.demo ? "\n(Client de démonstration : contrat laissé tel quel.)" : ""}`);
       if (!id.demo) await nx(env, "PUT", "/billing/coworkercontracts", { ...ct, CancellationDate: finJour });
       return json(200, { ok: true, fin: finJour, applique: !id.demo });
+    }
+    if (d.action === "compte") {
+      const c = await lire(env, `/spaces/coworkers/${id.client}`);
+      const maj = {};
+      for (const [k, [n, max]] of Object.entries(CHAMPS)) if (k in (d.champs || {})) maj[n] = String(d.champs[k] ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) || null;
+      for (const [k, n] of Object.entries(PREFS)) if (k in (d.champs || {})) maj[n] = !!d.champs[k];
+      if ("FullName" in maj && (!maj.FullName || maj.FullName.length < 2)) return err(400, "Indiquez votre nom.");
+      if (maj.BillingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(maj.BillingEmail)) return err(400, "L'e-mail de facturation n'est pas valide.");
+      // Mise à jour complète (PUT) à partir de la fiche relue, sans renvoyer les champs masqués par Nexudus.
+      const { AccessPincode, Password, ...fiche } = c;
+      await nx(env, "PUT", "/spaces/coworkers", { ...fiche, ...maj });
+      return json(200, { ok: true, compte: profil({ ...c, ...maj }) });
+    }
+    if (d.action === "motdepasse") {
+      if (id.demo) return err(400, "Le compte de démonstration n'a pas de mot de passe. Connectez-vous avec votre propre compte pour essayer.");
+      const c = await lire(env, `/spaces/coworkers/${id.client}`);
+      const r = await fetch("https://spaces.nexudus.com/api/sys/users/startPasswordReset", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ email: c.Email, businessId: CFG.business }) });
+      if (!r.ok) { console.error("reset", r.status, (await r.text()).slice(0, 200)); return err(502, "Nexudus n'a pas pu envoyer l'e-mail. Réessayez dans un instant."); }
+      return json(200, { ok: true, email: c.Email });
     }
     if (d.action === "ticket") {
       const dep = AIDE.find(x => x.id === Number(d.departement));

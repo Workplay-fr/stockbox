@@ -172,3 +172,11 @@ dialog.conf .gl{padding:24px;display:flex;flex-direction:column;gap:14px;backgro
 #faq .rep p{margin:0}
 
 .bandeau[hidden]{display:none}
+
+/* Mon compte */
+.champ input:disabled{opacity:.6}
+.bascule{display:flex;align-items:center;gap:12px;cursor:pointer;font-size:15px;min-height:36px}
+.bascule input{appearance:none;width:44px;height:26px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);position:relative;cursor:pointer;transition:background .25s;flex:none;margin:0}
+.bascule input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s var(--ease)}
+.bascule input:checked{background:var(--tg)}
+.bascule input:checked::after{transform:translateX(18px)}

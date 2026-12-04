@@ -7,15 +7,16 @@ const heure = d => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", mi
 const quandDit = d => { const x = new Date(d), j = Math.floor((Date.now() - x) / 864e5); return (j < 1 && new Date().toDateString() === x.toDateString() ? "Aujourd'hui" : j < 2 ? "Hier" : x.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }).replace(/^./, c => c.toUpperCase())) + " " + heure(d); };
 const OK = t => `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>${t}</span></div>`;
 const KO = t => `<div class="ko">${t}</div>`;
-let E = null, aideCharge = false, dep = null, FAQ = [];
+let E = null, aideCharge = false, dep = null, FAQ = [], compteCharge = false, DEMO = false;
 
 // ---------- Navigation ----------
-const pages = ["box", "venue", "contrat", "aide"];
+const pages = ["box", "venue", "contrat", "aide", "compte"];
 function montrer() {
   const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "box";
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll(".nv[data-p]").forEach(a => a.classList.toggle("on", a.dataset.p === p));
   if (p === "aide" && !aideCharge) chargerAide();
+  if (p === "compte" && !compteCharge) chargerCompte();
 }
 addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); }); montrer();
 document.querySelector('[data-vers="factures"]').addEventListener("click", () => setTimeout(() => $("#factures").scrollIntoView({ behavior: "smooth" }), 50));
@@ -223,4 +224,33 @@ function rendreFaq() {
     : `<p class="mute" style="margin:6px 0 0">Pas de réponse toute faite. Envoyez-nous une demande, l'équipe vous répond.</p>`;
 }
 $("#faq-q").addEventListener("input", rendreFaq);
+// ---------- Mon compte (fiche client Nexudus) ----------
+function remplirCompte(c) {
+  document.querySelectorAll("#compte [data-c]").forEach(i => { if (i.type === "checkbox") i.checked = !!c[i.dataset.c]; else i.value = c[i.dataset.c] || ""; });
+  $("#c-email").value = c.email || "";
+  T("c-paiement", c.paiement || "Géré depuis le portail");
+  T("c-depuis", c.depuis ? new Date(c.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—");
+  T("c-ref", String(c.reference || "—"));
+  T("compte-kick", c.email || "");
+}
+async function chargerCompte() {
+  compteCharge = true;
+  try {
+    const r = await fetch("/api/espace?compte"); const d = await r.json();
+    if (d.connexion) return location.replace("/espace/connexion/?suite=%23compte");
+    if (!d.ok) throw new Error(d.erreur); DEMO = d.demo; remplirCompte(d.compte);
+  } catch (er) { $("#compte-retour").innerHTML = KO(er.message || "Fiche illisible."); compteCharge = false; }
+}
+$("#compte").addEventListener("submit", async e => {
+  e.preventDefault(); const b = $("#c-enregistrer"); b.disabled = true; b.textContent = "Enregistrement dans Nexudus…";
+  const champs = {}; document.querySelectorAll("#compte [data-c]").forEach(i => { champs[i.dataset.c] = i.type === "checkbox" ? i.checked : i.value; });
+  try { const d = await api({ action: "compte", champs }); remplirCompte(d.compte); $("#compte-retour").innerHTML = OK("Enregistré dans votre fiche client Nexudus."); if (d.compte.nom) T("prenom", " " + d.compte.nom.split(" ")[0]); }
+  catch (er) { $("#compte-retour").innerHTML = KO(er.message); }
+  b.disabled = false; b.textContent = "Enregistrer les modifications";
+});
+$("#mdp").addEventListener("click", async ev => {
+  const b = ev.currentTarget; b.disabled = true;
+  try { const d = await api({ action: "motdepasse" }); $("#mdp-retour").innerHTML = OK(`Lien envoyé par Nexudus à ${sur(d.email)}. Il est valable peu de temps.`); }
+  catch (er) { $("#mdp-retour").innerHTML = KO(er.message); b.disabled = false; }
+});
 montrer();

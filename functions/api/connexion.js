@@ -18,6 +18,14 @@ export async function onRequestPost({ request, env }) {
   if (!pret(env)) return err(503, "L'espace client n'est pas encore relié à Nexudus.");
   let d; try { d = await request.json(); } catch { return err(400, "Demande illisible."); }
   if (d.demo) return avecCookie(env, DEMO.client, DEMO.contrat, { ok: true, demo: true });
+  if (d.oubli) {
+    if (limite(request, "oubli", 4, 30 * 60e3)) return err(429, "Trop de demandes. Réessayez plus tard.");
+    const email = nettoie(d.email, 160).toLowerCase();
+    if (!emailValide(email)) return err(400, "Indiquez votre e-mail.");
+    // Nexudus envoie lui-même le lien ; on répond pareil que le compte existe ou non.
+    await fetch("https://spaces.nexudus.com/api/sys/users/startPasswordReset", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ email, businessId: CFG.business }) }).catch(() => {});
+    return json(200, { ok: true });
+  }
 
   if (limite(request, "connexion", 8, 15 * 60e3)) return err(429, "Trop de tentatives. Réessayez dans un quart d'heure.");
   const email = nettoie(d.email, 160).toLowerCase(), mdp = String(d.mot_de_passe || "").slice(0, 200);

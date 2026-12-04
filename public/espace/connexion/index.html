@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=2">
+<link rel="stylesheet" href="/espace/espace.css?v=6">
 <style>
 .porte{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .carte{width:min(440px,100%);padding:32px;display:flex;flex-direction:column;gap:18px;border-radius:28px;animation:up .7s var(--ease) both}
@@ -42,7 +42,7 @@
     <div class="sep">ou</div>
     <button class="btn btn-v" type="button" id="demo" style="padding:15px 18px;font-size:15px">Essayer le compte de démo</button>
     <div class="pied">
-      <a class="lien" href="https://stockbox.nexudus.site/stockbox/login" target="_blank" rel="noopener">Mot de passe oublié</a>
+      <button class="lien" type="button" id="oubli" style="background:none;border:0;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:4px;cursor:pointer;font:inherit;font-size:13.5px">Mot de passe oublié</button>
       <span class="direct"><i></i>Connexion vérifiée par Nexudus</span>
     </div>
   </div>
@@ -67,6 +67,12 @@
     const email = $("#email").value.trim(), mdp = $("#mdp").value;
     if (!email || !mdp) { $("#retour").innerHTML = `<div class="ko">Indiquez votre e-mail et votre mot de passe.</div>`; return; }
     envoyer({ email, mot_de_passe: mdp }, $("#go"), "Vérification…");
+  });
+  $("#oubli").addEventListener("click", async () => {
+    const email = $("#email").value.trim();
+    if (!email) { $("#retour").innerHTML = `<div class="ko">Indiquez d'abord votre e-mail, puis cliquez sur « Mot de passe oublié ».</div>`; $("#email").focus(); return; }
+    try { await fetch("/api/connexion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ oubli: true, email }) }); } catch {}
+    $("#retour").innerHTML = `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>Si un compte existe pour ${email.replace(/[<>&"]/g, "")}, Nexudus vient d'y envoyer un lien pour choisir un nouveau mot de passe.</span></div>`;
   });
   $("#demo").addEventListener("click", e => envoyer({ demo: true }, e.currentTarget, "Ouverture…"));
   // Déjà connecté : on file directement dans l'espace.
