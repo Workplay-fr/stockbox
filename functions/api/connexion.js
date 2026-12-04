@@ -41,13 +41,18 @@ export async function onRequestPost({ request, env }) {
 
   // 2. Le client et son contrat StockBox en cours.
   try {
-    const cw = ((await lire(env, `/spaces/coworkers?Coworker_Email=${encodeURIComponent(email)}&size=5`)).Records || [])
-      .find(c => String(c.Email || "").toLowerCase() === email);
-    if (!cw) return err(403, "Aucun client StockBox ne correspond à cet e-mail.");
-    const contrats = (await liste(env, "/billing/coworkercontracts", `CoworkerContract_Coworker=${cw.Id}`, 1))
-      .filter(c => Number(c.IssuedById) === CFG.business && Number(c.CoworkerId) === cw.Id && c.Active !== false && !c.Cancelled)
-      .sort((a, b) => String(b.StartDate).localeCompare(String(a.StartDate)));
-    if (!contrats.length) return err(403, "Vous n'avez pas de box en cours chez StockBox.");
+    // Un même e-mail peut avoir une fiche client dans plusieurs localisations : on garde celle qui a un box StockBox en cours.
+    const fiches = ((await lire(env, `/spaces/coworkers?Coworker_Email=${encodeURIComponent(email)}&size=20`)).Records || [])
+      .filter(c => String(c.Email || "").toLowerCase() === email);
+    if (!fiches.length) return err(403, "Aucun client StockBox ne correspond à cet e-mail.");
+    let cw = null, contrats = [];
+    for (const f of fiches) {
+      const l = (await liste(env, "/billing/coworkercontracts", `CoworkerContract_Coworker=${f.Id}`, 1))
+        .filter(c => Number(c.IssuedById) === CFG.business && Number(c.CoworkerId) === f.Id && c.Active !== false && !c.Cancelled)
+        .sort((a, b) => String(b.StartDate).localeCompare(String(a.StartDate)));
+      if (l.length) { cw = f; contrats = l; break; }
+    }
+    if (!cw) return err(403, "Vous n'avez pas de box en cours chez StockBox.");
     return avecCookie(env, cw.Id, contrats[0].Id, { ok: true, prenom: String(cw.FullName || "").split(" ")[0] });
   } catch (e) { console.error("connexion", e.message); return err(502, "Nexudus ne répond pas. Réessayez dans un instant."); }
 }

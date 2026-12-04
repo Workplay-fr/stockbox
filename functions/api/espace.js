@@ -10,6 +10,9 @@ import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } fro
 
 const RESPONSABLE = 1417540719;                                     // Matthias Cohen-Hadria
 const COLONNE_CRM = 1415385924;                                     // StockBox — Ventes
+const AIDE = [                                                    // départements du helpdesk StockBox
+  { id: 1414811636, nom: "Accès au centre" }, { id: 1414811737, nom: "Mon box" }, { id: 1414811738, nom: "Facturation" },
+];
 const RESSOURCES = { chariot: 1415432892, quai: 1415426021 };
 export const VENUE = {                                              // produits créés pour « Préparer ma venue »
   cartons: 1415535312, ruban: 1415535211, bulle: 1415535212, van: 1415535213, aide: 1415535313,
@@ -116,10 +119,44 @@ async function venue(env, id, d) {
   return { faits, ratés, debut: isoZ(debut), fin: isoZ(fin) };
 }
 
+// ---------- FAQ (articles de la localisation dans Nexudus, ceux du portail et de l'IA) ----------
+let faqCache = null, faqT = 0;
+async function faq(env) {
+  if (faqCache && Date.now() - faqT < 5 * 60e3) return faqCache;
+  const ordreGroupes = ["Accès au centre", "Mon box", "Venue et services", "Facturation et contrat"];
+  const rang = g => { const i = ordreGroupes.indexOf(g); return i < 0 ? 99 : i; };
+  faqCache = (await liste(env, "/content/faqarticles", `FaqArticle_Business=${CFG.business}`, 1))
+    .filter(a => Number(a.BusinessId) === CFG.business && a.Active !== false)
+    .sort((a, b) => rang(a.GroupName) - rang(b.GroupName) || (a.DisplayOrder || 0) - (b.DisplayOrder || 0))
+    .map(a => ({ groupe: a.GroupName || "Questions", question: a.Title, reponse: a.FullText || a.SummaryText || "" }));
+  faqT = Date.now();
+  return faqCache;
+}
+
+// ---------- Helpdesk ----------
+async function tickets(env, id) {
+  const l = ((await lire(env, `/support/helpdeskmessages?HelpDeskMessage_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=8`)).Records || [])
+    .filter(t => Number(t.CoworkerId) === id.client && Number(t.BusinessId) === CFG.business);
+  const res = [];
+  for (const t of l) {
+    const com = ((await lire(env, `/support/helpdeskcomments?HelpDeskComment_HelpDeskMessage=${t.Id}&orderBy=CreatedOn&dir=0&size=30`).catch(() => ({ Records: [] }))).Records || [])
+      .filter(c => Number(c.HelpDeskMessageId) === t.Id && !c.Internal);
+    res.push({
+      id: t.Id, sujet: t.Subject, departement: t.HelpDeskDepartmentName, ferme: !!t.Closed, date: z(t.CreatedOn),
+      fil: [{ moi: true, texte: t.MessageText, date: z(t.CreatedOn) }, ...com.map(c => ({ moi: Number(c.CoworkerId) === id.client, auteur: c.CoworkerFullName, texte: c.MessageText, date: z(c.CreatedOn) }))],
+    });
+  }
+  return res;
+}
+
 export async function onRequestGet({ request, env }) {
   if (!pret(env)) return err(503, "L'espace client n'est pas encore relié à Nexudus.");
   const id = await qui(request, env);
   if (!id) return json(401, { ok: false, connexion: true, erreur: "Connectez-vous pour voir votre espace." });
+  if (new URL(request.url).searchParams.has("aide")) {
+    try { return json(200, { ok: true, departements: AIDE, faq: await faq(env), tickets: await tickets(env, id) }); }
+    catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
+  }
   try { return json(200, await etat(env, id)); }
   catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant."); }
 }
@@ -157,6 +194,22 @@ export async function onRequestPost({ request, env }) {
       await carteCrm(env, id, `Préavis : box ${String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0]}`, `Préavis donné depuis l'espace client. Fin souhaitée le ${finJour.slice(0, 10).split("-").reverse().join("/")}.${id.demo ? "\n(Client de démonstration : contrat laissé tel quel.)" : ""}`);
       if (!id.demo) await nx(env, "PUT", "/billing/coworkercontracts", { ...ct, CancellationDate: finJour });
       return json(200, { ok: true, fin: finJour, applique: !id.demo });
+    }
+    if (d.action === "ticket") {
+      const dep = AIDE.find(x => x.id === Number(d.departement));
+      const sujet = String(d.sujet || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 120);
+      const message = String(d.message || "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(0, 2000);
+      if (!dep || sujet.length < 3 || message.length < 5) return err(400, "Choisissez un sujet et décrivez votre demande.");
+      const r = await nx(env, "POST", "/support/helpdeskmessages", { BusinessId: CFG.business, CoworkerId: id.client, HelpDeskDepartmentId: dep.id, Subject: sujet, MessageText: message, Priority: 2 });
+      return json(200, { ok: true, id: r.Value && r.Value.Id });
+    }
+    if (d.action === "repondre") {
+      const t = await lire(env, `/support/helpdeskmessages/${Number(d.ticket)}`);
+      if (Number(t.CoworkerId) !== id.client) return err(403, "Ce ticket n'est pas le vôtre.");
+      const message = String(d.message || "").trim().slice(0, 2000);
+      if (message.length < 2) return err(400, "Écrivez votre réponse.");
+      await nx(env, "POST", "/support/helpdeskcomments", { HelpDeskMessageId: t.Id, CoworkerId: id.client, MessageText: message, Internal: false });
+      return json(200, { ok: true });
     }
     return err(400, "Action inconnue.");
   } catch (e) {

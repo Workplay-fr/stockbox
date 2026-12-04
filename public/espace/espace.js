@@ -7,14 +7,15 @@ const heure = d => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", mi
 const quandDit = d => { const x = new Date(d), j = Math.floor((Date.now() - x) / 864e5); return (j < 1 && new Date().toDateString() === x.toDateString() ? "Aujourd'hui" : j < 2 ? "Hier" : x.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }).replace(/^./, c => c.toUpperCase())) + " " + heure(d); };
 const OK = t => `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>${t}</span></div>`;
 const KO = t => `<div class="ko">${t}</div>`;
-let E = null;
+let E = null, aideCharge = false, dep = null, FAQ = [];
 
 // ---------- Navigation ----------
-const pages = ["box", "venue", "contrat"];
+const pages = ["box", "venue", "contrat", "aide"];
 function montrer() {
   const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "box";
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll(".nv[data-p]").forEach(a => a.classList.toggle("on", a.dataset.p === p));
+  if (p === "aide" && !aideCharge) chargerAide();
 }
 addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); }); montrer();
 document.querySelector('[data-vers="factures"]').addEventListener("click", () => setTimeout(() => $("#factures").scrollIntoView({ behavior: "smooth" }), 50));
@@ -167,3 +168,59 @@ inventaire();
 
 // Plan, une fois l'état connu.
 const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.box.etage, E.box.nom); } }, 200);
+
+// ---------- Aide (helpdesk Nexudus) ----------
+const sur = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const quandCourt = d => `${jour(d)}, ${heure(d)}`;
+async function chargerAide() {
+  aideCharge = true;
+  try {
+    const d = await api_get_aide();
+    dep = dep || d.departements[0].id;
+    FAQ = d.faq || []; rendreFaq();
+    $("#departements").innerHTML = d.departements.map(x => `<button type="button" class="chip" aria-pressed="${x.id === dep}" data-dep="${x.id}">${sur(x.nom)}</button>`).join("");
+    $("#tickets").innerHTML = d.tickets.length ? d.tickets.map(t => `<div class="ticket gl" data-ticket="${t.id}">
+      <div class="h"><div><b>${sur(t.sujet)}</b><div class="mute" style="font-size:13px">${sur(t.departement || "")} · ${quandCourt(t.date)}</div></div><span class="badge ${t.ferme ? "ferme" : "ouvert"}">${t.ferme ? "Résolue" : "En cours"}</span></div>
+      <div class="fil">${t.fil.map(m => `<div class="bulle ${m.moi ? "moi" : ""}">${sur(m.texte)}<small>${m.moi ? "Vous" : sur(m.auteur || "Équipe StockBox")} · ${quandCourt(m.date)}</small></div>`).join("")}</div>
+      <form class="repondre" data-rep="${t.id}"><input maxlength="2000" placeholder="Répondre…" aria-label="Votre réponse"><button class="ajout" type="submit">Envoyer</button></form>
+    </div>`).join("") : `<div class="gl" style="padding:20px"><p class="mute" style="margin:0">Aucune demande pour l'instant.</p></div>`;
+  } catch (er) { $("#tickets").innerHTML = KO(er.message); aideCharge = false; }
+}
+async function api_get_aide() {
+  const r = await fetch("/api/espace?aide");
+  const d = await r.json().catch(() => ({ ok: false, erreur: "Réponse illisible." }));
+  if (d.connexion) { location.replace("/espace/connexion/?suite=%23aide"); throw new Error("Connexion requise"); }
+  if (!d.ok) throw new Error(d.erreur || "Erreur");
+  return d;
+}
+$("#departements").addEventListener("click", e => { const b = e.target.closest("[data-dep]"); if (!b) return; dep = +b.dataset.dep; $("#departements").querySelectorAll("[data-dep]").forEach(x => x.setAttribute("aria-pressed", String(+x.dataset.dep === dep))); });
+$("#ticket").addEventListener("submit", async e => {
+  e.preventDefault();
+  const b = $("#t-envoyer"), sujet = $("#t-sujet").value.trim(), message = $("#t-message").value.trim();
+  if (sujet.length < 3 || message.length < 5) { $("#ticket-retour").innerHTML = KO("Indiquez un sujet et décrivez votre demande."); return; }
+  b.disabled = true; b.textContent = "Envoi dans Nexudus…";
+  try {
+    await api({ action: "ticket", departement: dep, sujet, message });
+    $("#ticket-retour").innerHTML = OK("Demande envoyée. Elle est dans le helpdesk de l'équipe StockBox."); $("#t-sujet").value = ""; $("#t-message").value = "";
+    await chargerAide();
+  } catch (er) { $("#ticket-retour").innerHTML = KO(er.message); }
+  b.disabled = false; b.textContent = "Envoyer ma demande";
+});
+$("#tickets").addEventListener("submit", async e => {
+  const f = e.target.closest("[data-rep]"); if (!f) return; e.preventDefault();
+  const i = f.querySelector("input"), v = i.value.trim(); if (!v) return;
+  f.querySelector("button").disabled = true;
+  try { await api({ action: "repondre", ticket: +f.dataset.rep, message: v }); await chargerAide(); }
+  catch (er) { f.insertAdjacentHTML("afterend", KO(er.message)); f.querySelector("button").disabled = false; }
+});
+// La FAQ vient de Nexudus : on n'en garde que le texte (paragraphes simples), sans balises.
+const texte = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent.trim(); };
+function rendreFaq() {
+  const q = $("#faq-q").value.trim().toLowerCase();
+  const l = FAQ.filter(a => !q || (a.question + " " + texte(a.reponse)).toLowerCase().includes(q));
+  let g = null;
+  $("#faq").innerHTML = l.length ? l.map(a => (a.groupe !== g ? `<div class="faq-g">${sur(g = a.groupe)}</div>` : "") + `<details><summary>${sur(a.question)}</summary><div class="rep"><p>${sur(texte(a.reponse))}</p></div></details>`).join("")
+    : `<p class="mute" style="margin:6px 0 0">Pas de réponse toute faite. Envoyez-nous une demande, l'équipe vous répond.</p>`;
+}
+$("#faq-q").addEventListener("input", rendreFaq);
+montrer();
