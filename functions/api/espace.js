@@ -28,6 +28,16 @@ function parisVersUtc(jour, heure) {
   return new Date(essai.getTime() - (Number(p) - heure) * 3600e3);
 }
 
+// Prochaine échéance : la date de renouvellement si elle est à venir, sinon le prochain jour de facturation.
+function prochaine(date, jourFact) {
+  const maintenant = new Date();
+  if (date && new Date(date) > maintenant) return date;
+  const j = Math.min(28, Number(jourFact) || (date ? new Date(date).getUTCDate() : 1));
+  let d = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), j));
+  if (d <= maintenant) d = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() + 1, j));
+  return isoZ(d);
+}
+
 // ---------- Lecture ----------
 async function etat(env, id) {
   const [cw, ct, cat] = await Promise.all([
@@ -64,7 +74,7 @@ async function etat(env, id) {
     box: { nom: nomBox, etage, etageNom: etage != null ? ETAGES[etage].nom : null, taille, formule: formule ? formule.nom : ct.TariffName },
     contrat: {
       id: ct.Id, debut: z(ct.StartDate), prix: Number(ct.PriceWithProducts ?? ct.TariffPrice ?? 0), loyer: Number(ct.TariffPrice || (formule && formule.prix) || 0),
-      prochaineEcheance: z(ct.RenewalDate || ct.InvoicedPeriod), fin: z(ct.CancellationDate), preavisJours: ct.CancellationLimitDays ?? 15,
+      prochaineEcheance: prochaine(z(ct.RenewalDate || ct.InvoicedPeriod), ct.BillingDay), fin: z(ct.CancellationDate), preavisJours: ct.CancellationLimitDays ?? 15,
     },
     assurance: assurance ? { nom: assurance.nom, prix: assurance.prix } : null,
     assurances: cat.produits.assurances,

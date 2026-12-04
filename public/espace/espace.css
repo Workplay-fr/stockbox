@@ -170,3 +170,5 @@ dialog.conf .gl{padding:24px;display:flex;flex-direction:column;gap:14px;backgro
 #faq details[open] summary::after{transform:rotate(45deg)}
 #faq .rep{padding:0 0 14px;color:var(--mute);font-size:14.5px}
 #faq .rep p{margin:0}
+
+.bandeau[hidden]{display:none}
