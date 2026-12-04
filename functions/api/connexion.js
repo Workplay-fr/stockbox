@@ -27,16 +27,21 @@ export async function onRequestPost({ request, env }) {
   let r;
   try {
     r = await fetch("https://spaces.nexudus.com/api/token", {
-      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "user-agent": "Mozilla/5.0 (StockBox espace client)" },
       body: new URLSearchParams({ grant_type: "password", username: email, password: mdp }),
     });
   } catch (e) { console.error("token", e.message); return err(502, "Nexudus ne répond pas. Réessayez dans un instant."); }
   if (!r.ok) {
-    const e = await r.json().catch(() => ({}));
+    const brut = await r.text().catch(() => "");
+    let e = {}; try { e = JSON.parse(brut); } catch {}
+    if (r.status !== 400 || !e.error) {
+      console.error("token", r.status, brut.slice(0, 300));
+      return err(502, `Nexudus n'a pas pu vérifier vos identifiants (réponse ${r.status}). Réessayez dans un instant.`);
+    }
     if (e.error === "must_reset_password") return err(401, "Nexudus vous demande de définir un nouveau mot de passe : faites-le depuis « Mot de passe oublié ».");
     if (e.error === "two_factor_auth_check") return err(401, "Ce compte utilise la double authentification : connectez-vous depuis le portail Nexudus.");
     await new Promise(x => setTimeout(x, 600));
-    return err(401, "E-mail ou mot de passe incorrect.");
+    return err(401, e.error === "invalid_grant" ? "E-mail ou mot de passe incorrect." : `Connexion refusée par Nexudus (${e.error}).`);
   }
 
   // 2. Le client et son contrat StockBox en cours.
