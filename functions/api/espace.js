@@ -64,7 +64,7 @@ async function etat(env, id) {
   const produitsContrat = await liste(env, "/billing/contractproducts", `ContractProduct_CoworkerContract=${id.contrat}`, 1).catch(() => []);
   const assurance = produitsContrat.filter(p => Number(p.CoworkerContractId) === id.contrat).map(p => cat.produits.assurances.find(a => a.id === Number(p.ProductId))).find(Boolean) || null;
   const factures = (await lire(env, `/billing/coworkerinvoices?CoworkerInvoice_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=6`).catch(() => ({ Records: [] }))).Records || [];
-  const passages = (await lire(env, `/spaces/checkins?Checkin_Coworker=${id.client}&orderBy=FromTime&dir=1&size=1`).catch(() => ({ Records: [] }))).Records || [];
+  const passages = (await lire(env, `/spaces/checkins?Checkin_Coworker=${id.client}&orderBy=FromTime&dir=1&size=8`).catch(() => ({ Records: [] }))).Records || [];
   const resas = (await lire(env, `/spaces/bookings?Booking_Coworker=${id.client}&from_Booking_FromTime=${isoZ(new Date())}&orderBy=FromTime&dir=0&size=10`).catch(() => ({ Records: [] }))).Records || [];
   const achats = (await lire(env, `/billing/coworkerproducts?CoworkerProduct_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=20`).catch(() => ({ Records: [] }))).Records || [];
   const venueIds = new Set(Object.values(VENUE));
@@ -83,6 +83,7 @@ async function etat(env, id) {
     plusGrand,
     factures: factures.map(f => ({ numero: f.InvoiceNumber, date: z(f.CreatedOn), total: Number(f.TotalAmount ?? f.Total ?? 0), payee: !!f.Paid })),
     dernierPassage: passages[0] ? z(passages[0].FromTime) : null,
+    passages: passages.filter(p => Number(p.CoworkerId) === id.client).map(p => z(p.FromTime)),
     prochaineVenue: venueAVenir ? { debut: z(venueAVenir.FromTime), fin: z(venueAVenir.ToTime) } : null,
     achatsVenue: achats.filter(a => venueIds.has(Number(a.ProductId))).slice(0, 8).map(a => ({ nom: a.ProductName, quantite: a.Quantity, date: z(a.CreatedOn) })),
   };
@@ -230,6 +231,33 @@ async function fichier(env, id, fid) {
   return new Response(h || "Document indisponible.", { status: h ? 200 : 404, headers: { "content-type": h ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", "cache-control": "no-store" } });
 }
 
+// ---------- Moyen de paiement : type et 4 derniers chiffres seulement, lus dans Nexudus ----------
+const FOURNISSEURS = { 2: "Carte bancaire", 11: "Compte bancaire (ACH)", 12: "Prélèvement SEPA", 13: "Prélèvement Bacs" };
+const fin4 = v => (String(v || "").match(/(\d{4})\D*$/) || [])[1] || null;
+async function moyenPaiement(env, id) {
+  const l = await liste(env, "/billing/coworkerpaymentmethods", `CoworkerPaymentMethod_Coworker=${id.client}`, 1).catch(() => []);
+  const m = l.filter(x => Number(x.CoworkerId) === id.client && Number(x.BusinessId) === CFG.business).sort((a, b) => String(b.UpdatedOn).localeCompare(String(a.UpdatedOn)))[0];
+  if (m) return { type: FOURNISSEURS[Number(m.RegularPaymentProvider)] || "Moyen enregistré", fin: fin4(m.CardNumber) || fin4(m.MandateId) };
+  const c = await lire(env, `/spaces/coworkers/${id.client}`);
+  if (c.CardNumber) return { type: "Carte bancaire", fin: fin4(c.CardNumber) };
+  if (c.EnableGoCardlessPayments || c.StripeBacsDDEnabled) return { type: "Prélèvement SEPA", fin: fin4(c.BankAccount) };
+  return null;
+}
+// Page « Moyens de paiement » du portail membre. Intégrable en fenêtre seulement si le portail l'autorise (en-têtes vérifiés une fois).
+const PORTAIL = "https://stockbox.nexudus.site/stockbox/profile/payment-methods";
+let portailInfo = null;
+async function portail() {
+  if (portailInfo) return portailInfo;
+  let integrable = false;
+  try {
+    const r = await fetch(PORTAIL, { redirect: "follow" });
+    const xfo = (r.headers.get("x-frame-options") || "").toLowerCase(), csp = (r.headers.get("content-security-policy") || "").toLowerCase();
+    const fa = (csp.match(/frame-ancestors([^;]*)/) || [])[1];
+    integrable = r.ok && !xfo && (!fa || /\*|stockbox\.workplay\.fr|workplay\.fr/.test(fa));
+  } catch (e) { console.error("portail", e.message); }
+  return (portailInfo = { url: PORTAIL, integrable });
+}
+
 // ---------- FAQ (articles de la localisation dans Nexudus, ceux du portail et de l'IA) ----------
 let faqCache = null, faqT = 0;
 async function faq(env) {
@@ -290,6 +318,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
     catch (e) { console.error("dossier", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
   }
   if (q.has("fichier")) return await fichier(env, id, Number(q.get("fichier")));
+  if (q.has("paiement")) {
+    try { return json(200, { ok: true, moyen: await moyenPaiement(env, id), portail: await portail() }); }
+    catch (e) { console.error("paiement", e.message); return err(502, "Nexudus ne répond pas pour le moment.", e.message); }
+  }
   if (new URL(request.url).searchParams.has("aide")) {
     try { return json(200, { ok: true, departements: AIDE, faq: await faq(env), tickets: await tickets(env, id) }); }
     catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
@@ -313,7 +345,7 @@ const OUTILS_CLIENT = [
   { name: "modifier_coordonnees", description: "Met à jour la fiche client Nexudus. Ne passer que les champs à changer.", input_schema: { type: "object", properties: { telephone: { type: "string" }, adresse: { type: "string" }, cp: { type: "string" }, ville: { type: "string" }, societe: { type: "string" }, factEmail: { type: "string" }, factNom: { type: "string" } } } },
   { name: "envoyer_lien_mot_de_passe", description: "Fait envoyer par Nexudus un lien pour changer de mot de passe.", input_schema: { type: "object", properties: {} } },
 ];
-const PAGE_APRES = { ouvrir_box: "box", preparer_venue: "box", demander_box_plus_grand: "contrat", demander_assurance: "contrat", donner_preavis: "contrat", ouvrir_demande: "aide", modifier_coordonnees: "compte" };
+const PAGE_APRES = { ouvrir_box: "box", preparer_venue: "venues", demander_box_plus_grand: "paiements", demander_assurance: "paiements", donner_preavis: "paiements", ouvrir_demande: "aide", modifier_coordonnees: "compte" };
 
 async function outilClient(env, id, nom, e) {
   switch (nom) {

@@ -15,30 +15,29 @@
 
 <header class="haut-m">
   <a class="marque" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg>StockBox</a>
-  <span style="display:flex;gap:8px;align-items:center"><span class="pill" data-ouvert><span class="pt"></span><span>Ouvert</span></span><a class="pill" href="#compte" aria-label="Mon compte" style="padding:8px 10px;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a><a class="pill" href="/api/connexion?sortir" aria-label="Se déconnecter" style="padding:8px 10px;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a></span>
+  <span style="display:flex;gap:8px;align-items:center"><span class="pill" data-ouvert><span class="pt"></span><span>Ouvert</span></span><button class="avatar" type="button" data-profil aria-haspopup="menu" aria-expanded="false" aria-controls="profil-menu" aria-label="Mon profil"><span data-t="initiale">·</span></button></span>
 </header>
 
 <div class="app">
   <aside class="menu gl" aria-label="Menu">
     <a class="marque" href="/"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg><span>StockBox<small>Saint-Ouen · Mon espace</small></span></a>
     <nav class="liens">
-      <div class="grp">Mon espace</div>
       <a class="nv" href="#box" data-p="box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>Mon box</a>
-      <a class="nv" href="#venue" data-p="venue"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Préparer ma venue</a>
-      <a class="nv" href="#contrat" data-p="contrat"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Mon contrat</a>
-      <a class="nv" href="#aide" data-p="aide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg>Aide et demandes</a>
-      <div class="grp">Compte</div>
-      <a class="nv" href="#compte" data-p="compte"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Mon compte</a>
-      <a class="nv" href="#contrat" data-vers="factures"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>Factures<span class="ext">Nexudus</span></a>
-      <a class="nv" href="#atlas" data-ouvrir-atlas><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.9 7.5 7.6v.8c-5.1.7-6.9 3-7.5 7.6h-.8c-.6-4.6-2.4-6.9-7.5-7.6v-.8C8.8 9.9 10.6 7.6 11.2 3Z"/></svg>Demander à Atlas</a>
-      <a class="nv" href="/api/connexion?sortir"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Se déconnecter</a>
+      <a class="nv" href="#venues" data-p="venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Venues</a>
+      <a class="nv" href="#paiements" data-p="paiements"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Paiements</a>
+      <a class="nv" href="#aide" data-p="aide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg>Aide</a>
     </nav>
-    <div class="mini gl">
-      <small data-t="mini-box">Votre box</small>
-      <b data-t="mini-loyer">—</b>
-      <small><span class="direct"><i></i>Lu dans Nexudus <span data-t="maj"></span></span></small>
-    </div>
+    <button class="mini gl" type="button" data-profil aria-haspopup="menu" aria-expanded="false" aria-controls="profil-menu">
+      <span class="mini-l"><small data-t="mini-box">Votre box</small><b data-t="mini-loyer">—</b><small><span class="direct"><i></i>Lu dans Nexudus <span data-t="maj"></span></span></small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg>
+    </button>
   </aside>
+
+  <div class="profil-menu gl" id="profil-menu" role="menu" hidden>
+    <div class="pm-t"><b data-t="pm-nom">Mon profil</b><small data-t="pm-email">&nbsp;</small></div>
+    <a role="menuitem" href="#compte"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Mon compte</a>
+    <a role="menuitem" href="/api/connexion?sortir"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Se déconnecter</a>
+  </div>
 
   <main class="vue" id="vue">
     <div class="bandeau" id="bandeau-demo" hidden>
@@ -74,12 +73,17 @@
       <div class="kpis">
         <div class="kpi gl"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><small>Dernier passage</small><b data-t="passage">—</b><small data-t="passage-detail">Enregistré dans Nexudus</small></div>
         <div class="kpi gl"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span><small>Prochaine échéance</small><b data-t="echeance">—</b><small data-t="echeance-detail">&nbsp;</small></div>
-        <a class="kpi gl" href="#venue"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8"/></svg></span><small data-t="venue-sur">Vous passez bientôt ?</small><b data-t="venue-titre">Préparer ma venue</b><small data-t="venue-detail">Cartons et chariot prêts devant votre box</small></a>
+        <a class="kpi gl" href="#venues"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8"/></svg></span><small data-t="venue-sur">Vous passez bientôt ?</small><b data-t="venue-titre">Préparer ma venue</b><small data-t="venue-detail">Cartons et chariot prêts devant votre box</small></a>
+      </div>
+      <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:12px">
+        <div class="fl"><h2>Ce qu'il y a dans mon box</h2><span class="tag">Gardé sur cet appareil</span></div>
+        <div class="inv" id="inventaire"></div>
+        <form class="inv-form" id="inv-form"><label class="sr" for="inv-objet">Objet</label><input id="inv-objet" maxlength="40" placeholder="Ajouter un objet, ex. vélo"><button class="ajout" type="submit">Ajouter</button></form>
       </div>
     </section>
 
-    <!-- VENUE -->
-    <section class="page" id="p-venue" aria-labelledby="t-venue">
+    <!-- VENUES -->
+    <section class="page" id="p-venues" aria-labelledby="t-venue">
       <div class="tete"><div><div class="kick" data-t="venue-kick">Saint-Ouen</div><h1 id="t-venue">Préparer ma venue.</h1><p class="chapo">Ce que vous commandez est déposé devant votre box avant votre arrivée, et facturé avec votre prochaine échéance.</p></div></div>
       <div class="rang" style="align-items:flex-start">
         <div style="flex:999 1 520px;display:flex;flex-direction:column;gap:20px;min-width:0">
@@ -103,58 +107,65 @@
           <div class="astuce" data-t="astuce">Vous déménagez ? Un box plus grand pendant un mois coûte souvent moins cher qu’un second voyage.</div>
         </aside>
       </div>
+      <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:4px">
+        <div class="fl" style="margin-bottom:6px"><h2>Mes passages</h2><span class="direct"><i></i>Enregistrés dans Nexudus</span></div>
+        <ol class="passages" id="passages"><li><span class="squelette">Chargement des passages</span></li></ol>
+      </div>
     </section>
 
-    <!-- CONTRAT -->
-    <section class="page" id="p-contrat" aria-labelledby="t-contrat">
-      <div class="tete"><div><div class="kick" data-t="depuis">&nbsp;</div><h1 id="t-contrat">Mon contrat.</h1></div><span class="direct"><i></i>Données Nexudus en direct</span></div>
-      <div class="rang">
-        <div style="flex:1 1 420px;display:flex;flex-direction:column;gap:20px;min-width:0">
-          <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:14px" id="carte-plus">
-            <div class="fl"><h2>Besoin de plus de place ?</h2><span class="mute" data-t="formule"></span></div>
-            <p class="mute" style="margin:0" data-t="plus-texte">&nbsp;</p>
-            <div><button class="btn btn-v" id="agrandir" type="button" data-t="plus-bouton">Demander un box plus grand</button></div>
-            <div id="agrandir-retour"></div>
+    <!-- PAIEMENTS -->
+    <section class="page" id="p-paiements" aria-labelledby="t-paiements">
+      <div class="tete"><div><div class="kick" data-t="depuis">&nbsp;</div><h1 id="t-paiements">Paiements.</h1></div><span class="direct"><i></i>Données Nexudus en direct</span></div>
+      <div class="rang" style="align-items:flex-start">
+        <div class="col">
+          <div class="gl carte" id="contrat">
+            <div class="fl"><h2>Mon contrat</h2><span class="mute" data-t="formule"></span></div>
+            <dl class="lignes">
+              <div><dt>Box</dt><dd data-t="c-box">—</dd></div>
+              <div><dt>Loyer</dt><dd data-t="c-loyer">—</dd></div>
+              <div><dt>Prochaine échéance</dt><dd data-t="c-echeance">—</dd></div>
+              <div><dt>Durée</dt><dd>Au mois, sans engagement</dd></div>
+            </dl>
+            <div class="liste">
+              <a href="/api/espace?document=contrat" target="_blank" rel="noopener" id="doc-contrat"><span>Contrat de location<br><small class="mute" data-t="doc-contrat-d">Document PDF</small></span><span class="mute">Ouvrir</span></a>
+              <a href="#paiements" id="preavis"><span>Donner mon préavis</span><span class="mute" data-t="preavis">15 jours</span></a>
+            </div>
           </div>
-          <div class="box gl" style="min-height:0;gap:14px;flex:none">
-            <h2>Assurance contenu</h2>
-            <p class="mute" style="margin:0" data-t="assur-texte">&nbsp;</p>
-            <div class="assur" id="assurances"></div>
-            <div id="assur-retour"></div>
+          <div class="gl carte" id="paiement">
+            <div class="fl"><h2>Moyen de paiement</h2><span class="tag">Prélevé à chaque échéance</span></div>
+            <div class="moyen"><span class="carte-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span><b data-t="moyen">Lecture…</b><small class="mute" data-t="moyen-d">&nbsp;</small></span><button class="btn btn-v" type="button" id="moyen-modifier">Modifier</button></div>
           </div>
-        </div>
-        <div style="flex:1 1 420px;display:flex;flex-direction:column;gap:20px;min-width:0">
-          <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:6px" id="factures">
+          <div class="gl carte" id="factures">
             <div class="fl" style="margin-bottom:6px"><h2>Factures</h2><span class="tag">Émises par Nexudus</span></div>
             <div id="liste-factures"><div class="fact"><span class="squelette">INV-0000</span></div></div>
             <a class="lien" style="margin-top:8px" href="https://stockbox.nexudus.site/stockbox/login" target="_blank" rel="noopener">Payer ou télécharger depuis le portail</a>
           </div>
-          <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:12px">
-            <div class="fl"><h2>Mon inventaire</h2><span class="tag">Gardé sur cet appareil</span></div>
-            <div class="inv" id="inventaire"></div>
-            <form class="inv-form" id="inv-form"><label class="sr" for="inv-objet" style="position:absolute;left:-9999px">Objet</label><input id="inv-objet" maxlength="40" placeholder="Ajouter un objet, ex. vélo"><button class="ajout" type="submit">Ajouter</button></form>
+        </div>
+        <div class="col">
+          <div class="box gl" style="min-height:0;gap:14px;flex:none" id="assurance">
+            <div class="fl"><h2>Assurance du contenu</h2><span class="pill" data-t="assurance-pill2">&nbsp;</span></div>
+            <p class="mute" style="margin:0" data-t="assur-texte">&nbsp;</p>
+            <div class="liste" id="bloc-attestation"><a href="/api/espace?document=assurance" target="_blank" rel="noopener" id="doc-assurance"><span>Attestation d'assurance<br><small class="mute" data-t="doc-assurance-d">Mutuelle des Entrepôts</small></span><span class="mute">Ouvrir</span></a></div>
+            <div class="assur" id="assurances"></div>
+            <div id="assur-retour"></div>
           </div>
-          <div class="gl liste" style="padding:6px 24px">
-            <a href="#contrat" id="preavis" style="border-top:0"><span>Donner mon préavis</span><span class="mute" data-t="preavis">15 jours</span></a>
+          <div class="gl carte" id="carte-plus">
+            <div class="fl"><h2>Besoin de plus de place ?</h2></div>
+            <p class="mute" style="margin:0" data-t="plus-texte">&nbsp;</p>
+            <div><button class="btn btn-v" id="agrandir" type="button" data-t="plus-bouton">Demander un box plus grand</button></div>
+            <div id="agrandir-retour"></div>
           </div>
-          <div class="gl" style="padding:20px 24px;display:flex;flex-direction:column;gap:8px">
-            <div class="fl"><h2>Mes documents</h2><span class="direct"><i></i>Rangés dans votre dossier Nexudus</span></div>
-            <div class="liste" id="documents">
-              <a href="/api/espace?document=contrat" target="_blank" rel="noopener" style="border-top:0"><span>Contrat de location</span><span class="mute">Ouvrir</span></a>
-              <a href="/api/espace?document=assurance" target="_blank" rel="noopener" id="doc-assurance"><span>Attestation d'assurance</span><span class="mute">Ouvrir</span></a>
-            </div>
-            <p class="mute" style="font-size:13px;margin:2px 0 0">Aussi dans votre portail membre, rubrique Fichiers.</p>
-          </div>
+          <p class="mute" style="font-size:13px;margin:0 4px">Contrat et attestation sont aussi rangés dans votre portail membre, rubrique Fichiers.</p>
         </div>
       </div>
       <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:6px">
-        <div class="fl"><h2>Historique</h2><span class="direct"><i></i>Tout ce que Nexudus garde de votre compte</span></div>
+        <div class="fl"><h2>Historique du compte</h2><span class="direct"><i></i>Tout ce que Nexudus garde de votre compte</span></div>
         <ol class="frise" id="historique"><li><span class="squelette">Chargement de l'historique</span></li></ol>
       </div>
     </section>
     <!-- AIDE -->
     <section class="page" id="p-aide" aria-labelledby="t-aide">
-      <div class="tete"><div><div class="kick">Une réponse sous 24 h ouvrées</div><h1 id="t-aide">Aide et demandes.</h1><p class="chapo">Votre demande arrive dans le helpdesk Nexudus de l'équipe StockBox. Vous suivez la réponse ici.</p></div><span class="direct"><i></i>Helpdesk Nexudus</span></div>
+      <div class="tete"><div><div class="kick">Une réponse sous 24 h ouvrées</div><h1 id="t-aide">Aide.</h1><p class="chapo">Votre demande arrive dans le helpdesk Nexudus de l'équipe StockBox. Vous suivez la réponse ici.</p></div><span class="direct"><i></i>Helpdesk Nexudus</span></div>
       <div class="rang" style="align-items:flex-start">
         <form class="gl" id="ticket" style="flex:1 1 400px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0" novalidate>
           <h2>Nouvelle demande</h2>
@@ -224,9 +235,9 @@
 </div>
 
 <nav class="onglets gl" aria-label="Navigation">
-  <a class="nv" href="#box" data-p="box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/></svg>Mon box</a>
-  <a class="nv" href="#venue" data-p="venue"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Ma venue</a>
-  <a class="nv" href="#contrat" data-p="contrat"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6"/></svg>Contrat</a>
+  <a class="nv" href="#box" data-p="box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>Mon box</a>
+  <a class="nv" href="#venues" data-p="venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Venues</a>
+  <a class="nv" href="#paiements" data-p="paiements"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Paiements</a>
   <a class="nv" href="#aide" data-p="aide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg>Aide</a>
 </nav>
 
@@ -249,6 +260,14 @@
     <p class="mute" style="margin:0" data-t="cp-texte">&nbsp;</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-tg" value="oui">Confirmer le préavis</button><button class="btn btn-v" value="non">Annuler</button></div>
   </form>
+</dialog>
+
+<dialog class="conf portail" id="modale-paiement" aria-labelledby="mp-t">
+  <div class="gl">
+    <div class="fl"><h2 id="mp-t">Modifier mon moyen de paiement</h2><button type="button" class="atlas-x" id="mp-x" aria-label="Fermer">×</button></div>
+    <iframe id="mp-cadre" title="Portail membre StockBox : moyens de paiement" src="about:blank"></iframe>
+    <p class="mute" style="margin:0;font-size:13px">Page sécurisée du portail membre. <a href="#" id="mp-onglet" target="_blank" rel="noopener">Ouvrir dans un nouvel onglet</a></p>
+  </div>
 </dialog>
 
 <script type="module" src="/espace/espace.js?v=7"></script>

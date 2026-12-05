@@ -7,21 +7,46 @@ const heure = d => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", mi
 const quandDit = d => { const x = new Date(d), j = Math.floor((Date.now() - x) / 864e5); return (j < 1 && new Date().toDateString() === x.toDateString() ? "Aujourd'hui" : j < 2 ? "Hier" : x.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }).replace(/^./, c => c.toUpperCase())) + " " + heure(d); };
 const OK = t => `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>${t}</span></div>`;
 const KO = t => `<div class="ko">${t}</div>`;
-let E = null, aideCharge = false, dep = null, FAQ = [], compteCharge = false, DEMO = false;
+let PASSAGES = null, E = null, aideCharge = false, dep = null, FAQ = [], compteCharge = false, DEMO = false;
 
 // ---------- Navigation ----------
-const pages = ["box", "venue", "contrat", "aide", "compte"];
+// Quatre pages pour le locataire, plus « Mon compte » (menu profil). Les anciennes ancres restent valables.
+const pages = ["box", "venues", "paiements", "aide", "compte"];
+const ANCIENNES = { venue: "venues", contrat: "paiements", factures: "paiements", documents: "paiements", historique: "paiements", assurance: "paiements", moncompte: "compte" };
+const CIBLE = { factures: "#factures", documents: "#contrat", historique: "#historique", assurance: "#assurance" };
 let histT = 0;
 function montrer() {
-  const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "box";
+  let h = location.hash.slice(1);
+  if (ANCIENNES[h]) { const viser = CIBLE[h]; history.replaceState(null, "", "#" + ANCIENNES[h]); h = ANCIENNES[h]; if (viser) setTimeout(() => { const x = $(viser); if (x) x.scrollIntoView({ block: "start" }); }, 60); }
+  const p = pages.includes(h) ? h : "box";
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
-  document.querySelectorAll(".nv[data-p]").forEach(a => a.classList.toggle("on", a.dataset.p === p));
+  document.querySelectorAll(".nv[data-p]").forEach(a => { const on = a.dataset.p === p; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  document.querySelectorAll("[data-profil]").forEach(b => b.classList.toggle("on", p === "compte"));
+  fermerProfil();
   if (p === "aide" && !aideCharge) chargerAide();
   if (p === "compte" && !compteCharge) chargerCompte();
-  if (p === "contrat") { chargerHistorique(); chargerDossier(); }
+  if (p === "paiements") { chargerHistorique(); chargerDossier(); chargerPaiement(); }
+  if (p === "venues") rendrePassages();
 }
-addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); }); montrer();
-document.querySelector('[data-vers="factures"]').addEventListener("click", () => setTimeout(() => $("#factures").scrollIntoView({ behavior: "smooth" }), 50));
+addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); });
+
+// Menu profil : la carte du bas du menu (ordinateur) ou l'avatar (mobile).
+function fermerProfil() { const m = $("#profil-menu"); if (!m || m.hidden) return; m.hidden = true; document.querySelectorAll("[data-profil]").forEach(b => b.setAttribute("aria-expanded", "false")); }
+function ouvrirProfil(b) {
+  const m = $("#profil-menu"), r = b.getBoundingClientRect();
+  m.hidden = false; b.setAttribute("aria-expanded", "true");
+  const mobile = innerWidth < 768;
+  m.style.left = mobile ? "auto" : r.left + "px"; m.style.right = mobile ? "12px" : "auto";
+  m.style.top = mobile ? r.bottom + 8 + "px" : "auto"; m.style.bottom = mobile ? "auto" : innerHeight - r.top + 8 + "px";
+  m.style.width = mobile ? "min(280px,calc(100vw - 24px))" : r.width + "px";
+  m.querySelector("a").focus();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-profil]");
+  if (b) { e.stopPropagation(); return $("#profil-menu").hidden ? ouvrirProfil(b) : fermerProfil(); }
+  if (!e.target.closest("#profil-menu")) fermerProfil();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") fermerProfil(); });
 
 // Centre ouvert de 6h à 22h, heure de Paris.
 const h = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Paris" }).format(new Date()));
@@ -66,6 +91,14 @@ function remplir(e) {
   T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : "Prélèvement automatique");
   if (e.prochaineVenue) { T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(e.prochaineVenue.debut)} · ${heure(e.prochaineVenue.debut)}`); T("venue-detail", "Chariot réservé dans Nexudus"); }
   T("venue-kick", `Box ${e.box.nom} · Saint-Ouen`);
+  T("initiale", (e.client.prenom || "·").slice(0, 1).toUpperCase());
+  T("pm-nom", e.client.nom || "Mon profil"); T("pm-email", e.demo ? "Compte de démonstration" : (e.client.email || ""));
+  T("c-box", `${e.box.nom} · ${t} · ${e.box.etageNom || ""}`);
+  T("c-loyer", `${eur(e.contrat.loyer)} par mois${e.assurance ? `, plus ${eur(e.assurance.prix)} d'assurance` : ""}`);
+  T("c-echeance", e.contrat.prochaineEcheance ? `${jour(e.contrat.prochaineEcheance)} · ${eur(e.contrat.prix || e.contrat.loyer)}` : "—");
+  T("assurance-pill2", e.assurance ? e.assurance.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ") : "Non souscrite");
+  if ($("#bloc-attestation")) $("#bloc-attestation").hidden = !e.assurance;
+  PASSAGES = e.passages || (e.dernierPassage ? [e.dernierPassage] : []); rendrePassages();
   T("depuis", `Depuis le ${jour(e.contrat.debut)} · sans engagement`);
   T("formule", e.box.formule || "");
   T("preavis", e.contrat.fin ? `Fin le ${jour(e.contrat.fin)}` : `${e.contrat.preavisJours} jours`);
@@ -73,7 +106,6 @@ function remplir(e) {
     T("plus-texte", `Le box ${e.plusGrand.nom} (${e.plusGrand.taille} m², ${e.plusGrand.etage == e.box.etage ? "même étage" : "étage " + e.plusGrand.etage}) est libre en ce moment, à ${eur(e.plusGrand.prix)} par mois, soit ${eur(e.plusGrand.ecart)} de plus. Nous y déplaçons vos affaires.`);
     T("plus-bouton", `Demander le box ${e.plusGrand.nom}`);
   } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
-  if ($("#doc-assurance")) $("#doc-assurance").hidden = !e.assurance;
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
   $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span></span><span style="display:flex;gap:10px;align-items:center"><b style="font-weight:600">${eur(f.total)}</b><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : "À payer"}</span></span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
@@ -120,7 +152,7 @@ function rendre() {
   $("#confirmer").disabled = !pris.length;
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("#p-venue button"); if (!b || b.id === "confirmer") return;
+  const b = e.target.closest("#p-venues button"); if (!b || b.id === "confirmer") return;
   if (b.dataset.j) j = +b.dataset.j;
   else if (b.dataset.c) c = +b.dataset.c;
   else if (b.dataset.a) { const x = P[+b.dataset.a]; x.q = x.un ? 1 : x.q + 1; }
@@ -242,17 +274,54 @@ async function chargerHistorique() {
   } catch (er) { $("#historique").innerHTML = `<li>${sur(er.message || "Historique indisponible.")}</li>`; histT = 0; }
 }
 
-// ---------- Mes documents : les fichiers du dossier client dans Nexudus ----------
+// ---------- Documents : contrat et attestation rangés dans le dossier client Nexudus ----------
 var dossT = 0;
 async function chargerDossier() {
   if (Date.now() - dossT < 30e3) return; dossT = Date.now();
   try {
     const r = await fetch("/api/espace?dossier"); const d = await r.json();
-    if (!d.ok || !d.fichiers.length) { dossT = d.ok ? Date.now() - 20e3 : 0; return; }      // pas encore rangé : on garde les liens par défaut
-    const NOM = { contrat: "Contrat de location", assurance: "Attestation d'assurance" };
-    $("#documents").innerHTML = d.fichiers.map((f, i) => `<a href="/api/espace?fichier=${f.id}" target="_blank" rel="noopener"${i ? "" : ' style="border-top:0"'}><span>${sur(NOM[f.type] || f.nom)}<br><small class="mute">Rangé le ${quandCourt(f.date)}${f.signe ? " · signé" : f.signature ? " · signature demandée" : ""}</small></span><span class="mute">Ouvrir</span></a>`).join("");
+    if (!d.ok || !d.fichiers.length) { dossT = d.ok ? Date.now() - 20e3 : 0; return; }      // pas encore rangé : liens par défaut
+    for (const type of ["contrat", "assurance"]) {
+      const f = d.fichiers.find(x => x.type === type), a = $("#doc-" + type); if (!f || !a) continue;
+      a.href = "/api/espace?fichier=" + f.id;
+      T(`doc-${type}-d`, `Rangé dans votre dossier Nexudus le ${jour(f.date)}${f.signe ? " · signé" : ""}`);
+    }
   } catch { dossT = 0; }
 }
+
+// ---------- Mes passages (Venues) ----------
+function rendrePassages() {
+  const el = $("#passages"); if (!el || PASSAGES === null) return;
+  let l = PASSAGES.slice(0, 8), exemple = false;
+  if (!l.length && E && E.demo) { exemple = true; l = [3, 11, 26].map(j => new Date(Date.now() - j * 864e5 - 5 * 3600e3).toISOString()); }
+  el.innerHTML = l.length ? l.map(d => `<li><span class="pp"></span><span><b>${quandDit(d)}</b><small class="mute">${jour(d)} · ouverture du box ${sur(E ? E.box.nom : "")}${exemple ? " · exemple" : ""}</small></span></li>`).join("")
+    : `<li class="vide"><span>Aucun passage pour l'instant. Ils s'affichent ici dès que vous ouvrez votre box.</span></li>`;
+}
+
+// ---------- Moyen de paiement ----------
+let PORTAIL = null, attenteRetour = false;
+async function chargerPaiement() {
+  try {
+    const r = await fetch("/api/espace?paiement"); const d = await r.json();
+    if (!d.ok) throw new Error(d.erreur);
+    PORTAIL = d.portail;
+    const m = d.moyen;
+    T("moyen", m ? `${m.type}${m.fin ? " •••• " + m.fin : ""}` : "Aucun");
+    T("moyen-d", m ? "Utilisé pour le prélèvement de chaque échéance" : "Ajoutez une carte ou un mandat SEPA pour le prélèvement automatique");
+    $("#moyen-modifier").textContent = m ? "Modifier" : "Ajouter";
+  } catch (er) { T("moyen", "Indisponible"); T("moyen-d", er.message || "Nexudus ne répond pas pour le moment."); }
+}
+$("#moyen-modifier").addEventListener("click", async () => {
+  if (!PORTAIL) await chargerPaiement();
+  if (!PORTAIL) return;
+  $("#mp-onglet").href = PORTAIL.url;
+  if (PORTAIL.integrable) { $("#mp-cadre").src = PORTAIL.url; $("#modale-paiement").showModal(); }
+  else { attenteRetour = true; open(PORTAIL.url, "_blank", "noopener"); }
+});
+$("#mp-x").addEventListener("click", () => $("#modale-paiement").close());
+$("#modale-paiement").addEventListener("close", () => { $("#mp-cadre").src = "about:blank"; chargerPaiement(); });
+$("#mp-onglet").addEventListener("click", () => { attenteRetour = true; $("#modale-paiement").close(); });
+addEventListener("focus", () => { if (attenteRetour) { attenteRetour = false; chargerPaiement(); } });
 
 // ---------- Atlas (connaît le compte, agit dans Nexudus) ----------
 const HIST = [];
@@ -273,7 +342,7 @@ async function envoyerAtlas(texte) {
   try {
     const d = await api({ action: "atlas", historique: HIST });
     att.remove(); bulle(d.texte || "C'est fait."); HIST.push({ role: "assistant", content: d.texte || "C'est fait." });
-    if ((d.rafraichir || []).length) { charger(); histT = 0; aideCharge = false; compteCharge = false; const p = location.hash.slice(1); if (p === "aide") chargerAide(); if (p === "compte") chargerCompte(); if (p === "contrat") { chargerHistorique(); chargerDossier(); } }
+    if ((d.rafraichir || []).length) { charger(); histT = 0; aideCharge = false; compteCharge = false; const p = location.hash.slice(1); if (p === "aide") chargerAide(); if (p === "compte") chargerCompte(); if (p === "paiements") { chargerHistorique(); chargerDossier(); chargerPaiement(); } }
   } catch (er) { att.remove(); bulle(er.message || "Atlas ne répond pas pour le moment."); }
   $("#atlas-in").disabled = false; $("#atlas-in").focus();
 }
