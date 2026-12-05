@@ -268,4 +268,50 @@ dialog.portail iframe{width:100%;height:min(620px,70vh);border:0;border-radius:1
 .err-champ{font-size:13px;color:#FFB4A8}
 .champ input[aria-invalid=true]{border-color:#FF8A7A}
 .lien-p:hover{color:var(--txt)}
-@media (max-width:767.98px){#paiement .tag{display:none}.moyen{flex-wrap:wrap}.moyen .btn{margin-left:auto}}
+@media (max-width:767.98px){#carte-paiement .tag{display:none}.moyen{flex-wrap:wrap}.moyen .btn{margin-left:auto}}
+
+/* ===== Barre en haut (remplace le menu latéral) ===== */
+.barre{position:fixed;z-index:8;top:14px;left:14px;right:14px;display:flex;align-items:center;gap:20px;padding:9px 10px 9px 18px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03)),rgba(6,34,27,.82)}
+.barre .marque{padding:0;flex:none}
+.liens-h{display:flex;gap:4px;margin:0 auto}
+.nv-h{width:auto;gap:9px;padding:10px 16px;border-radius:999px;font-size:14.5px;white-space:nowrap}
+.nv-h svg{width:17px;height:17px}
+.droite{display:flex;align-items:center;gap:12px;flex:none}
+.info{display:flex;flex-direction:column;line-height:1.25;text-align:right}
+.info b{font-size:13.5px;font-weight:600}.info small{font-size:12.5px;color:var(--mute)}
+.app{display:block}
+.vue{padding-top:106px}
+/* Menu profil */
+.profil-menu{width:300px;padding:10px;gap:2px}
+.profil-menu .pm-t{display:flex;align-items:center;gap:12px;padding:8px 8px 12px}
+.profil-menu .pm-t .avatar{width:42px;height:42px;font-size:16px;flex:none}
+.pm-box{display:flex;flex-direction:column;gap:6px;margin:0 4px 6px;padding:12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.pm-box b{display:block;font-size:14px;font-weight:600}.pm-box small{font-size:12px}
+.poignee{display:none}
+.voile{position:fixed;inset:0;z-index:8;background:rgba(3,18,14,.55);backdrop-filter:blur(3px)}
+.voile[hidden]{display:none}
+body.bloque{overflow:hidden}
+@media (max-width:1180px){.info{display:none}}
+@media (max-width:980px){.barre .marque small{display:none}.nv-h{padding:10px 12px}}
+@media (min-width:768px){.onglets{display:none!important}}
+
+/* ===== Mobile : barre compacte en haut, onglets en bas, profil en feuille ===== */
+@media (max-width:767.98px){
+  .barre{top:0;left:0;right:0;border-radius:0 0 20px 20px;border-top:0;padding:calc(10px + env(safe-area-inset-top)) 12px 10px 16px;gap:10px}
+  .barre .marque{font-size:19px}.barre .marque small{display:none}
+  .liens-h,.info{display:none}
+  .droite{margin-left:auto;gap:8px}
+  .droite .pill{padding:7px 11px 7px 9px;font-size:12.5px}
+  .vue{padding:calc(80px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom))}
+  .profil-menu.feuille{top:auto!important;right:0!important;left:0;bottom:0;width:auto;border-radius:24px 24px 0 0;padding:8px 14px calc(18px + env(safe-area-inset-bottom));animation:monte .2s ease-out both}
+  .profil-menu.feuille .poignee{display:block;width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.3);margin:4px auto 10px}
+  .profil-menu.feuille a{padding:15px 12px;font-size:16px}
+  .onglets .nv{min-height:52px}
+}
+@keyframes monte{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
+@media (max-width:767.98px){
+  .atlas-fab{width:54px;height:54px;padding:0;justify-content:center;border-radius:50%}
+  .atlas-fab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .atlas-fab svg{width:22px;height:22px}
+  .onglets .nv:active,.barre .avatar:active{transform:scale(.96)}
+}

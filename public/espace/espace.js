@@ -13,7 +13,7 @@ let PASSAGES = null, E = null, aideCharge = false, dep = null, FAQ = [], compteC
 // Quatre pages pour le locataire, plus « Mon compte » (menu profil). Les anciennes ancres restent valables.
 const pages = ["box", "venues", "paiements", "aide", "compte"];
 const ANCIENNES = { venue: "venues", contrat: "paiements", factures: "paiements", documents: "paiements", historique: "paiements", assurance: "paiements", moncompte: "compte" };
-const CIBLE = { factures: "#factures", documents: "#contrat", historique: "#historique", assurance: "#assurance" };
+const CIBLE = { factures: "#factures", documents: "#carte-contrat", historique: "#historique", assurance: "#carte-assurance" };
 let histT = 0;
 function montrer() {
   let h = location.hash.slice(1);
@@ -31,16 +31,21 @@ function montrer() {
 addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); });
 
 // Menu profil : la carte du bas du menu (ordinateur) ou l'avatar (mobile).
-function fermerProfil() { const m = $("#profil-menu"); if (!m || m.hidden) return; m.hidden = true; document.querySelectorAll("[data-profil]").forEach(b => b.setAttribute("aria-expanded", "false")); }
-function ouvrirProfil(b) {
-  const m = $("#profil-menu"), r = b.getBoundingClientRect();
-  m.hidden = false; b.setAttribute("aria-expanded", "true");
-  const mobile = innerWidth < 768;
-  m.style.left = mobile ? "auto" : r.left + "px"; m.style.right = mobile ? "12px" : "auto";
-  m.style.top = mobile ? r.bottom + 8 + "px" : "auto"; m.style.bottom = mobile ? "auto" : innerHeight - r.top + 8 + "px";
-  m.style.width = mobile ? "min(280px,calc(100vw - 24px))" : r.width + "px";
-  m.querySelector("a").focus();
+// Ordinateur : menu sous l'avatar. Mobile : feuille qui monte du bas, sur un voile.
+function fermerProfil() {
+  const m = $("#profil-menu"); if (!m || m.hidden) return;
+  m.hidden = true; $("#voile").hidden = true; document.body.classList.remove("bloque");
+  document.querySelectorAll("[data-profil]").forEach(b => b.setAttribute("aria-expanded", "false"));
 }
+function ouvrirProfil(b) {
+  const m = $("#profil-menu"), r = b.getBoundingClientRect(), mobile = innerWidth < 768;
+  m.classList.toggle("feuille", mobile);
+  m.style.top = mobile ? "" : r.bottom + 10 + "px"; m.style.right = mobile ? "" : innerWidth - r.right + "px";
+  m.hidden = false; b.setAttribute("aria-expanded", "true");
+  if (mobile) { $("#voile").hidden = false; document.body.classList.add("bloque"); }
+  m.querySelector("a").focus({ preventScroll: true });
+}
+$("#voile").addEventListener("click", fermerProfil);
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-profil]");
   if (b) { e.stopPropagation(); return $("#profil-menu").hidden ? ouvrirProfil(b) : fermerProfil(); }
@@ -83,6 +88,7 @@ function remplir(e) {
   T("plan-titre", `${e.box.etageNom}, box ${e.box.nom}`);
   T("mini-box", `Box ${e.box.nom} · ${t}`);
   T("mini-loyer", `${eur(e.contrat.loyer)} par mois`);
+  T("pm-box", `Box ${e.box.nom} · ${t} · ${eur(e.contrat.loyer)} par mois`);
   T("maj", "à " + heure(e.maj));
   T("assurance-pill", e.assurance ? `Assuré · ${e.assurance.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "")}` : "Sans assurance StockBox");
   T("passage", e.dernierPassage ? quandDit(e.dernierPassage) : "Aucun pour l'instant");
@@ -355,7 +361,7 @@ if (location.hash === "#atlas") { history.replaceState(null, "", "#box"); setTim
 // Les écritures passent l'une après l'autre (Nexudus relit la fiche avant chaque mise à jour).
 const SAUVE = {};                                                    // dernière valeur enregistrée par champ
 function remplirCompte(c) {
-  document.querySelectorAll("#compte [data-c]").forEach(i => {
+  document.querySelectorAll("#fiche-compte [data-c]").forEach(i => {
     if (i.type === "checkbox") i.checked = !!c[i.dataset.c]; else if (document.activeElement !== i) i.value = c[i.dataset.c] || "";
     SAUVE[i.dataset.c] = i.type === "checkbox" ? i.checked : i.value;
   });
@@ -408,8 +414,8 @@ function enregistrer(i) {
     }
   });
 }
-$("#compte").addEventListener("submit", e => e.preventDefault());
-document.querySelectorAll("#compte input[data-c]").forEach(i => {
+$("#fiche-compte").addEventListener("submit", e => e.preventDefault());
+document.querySelectorAll("#fiche-compte input[data-c]").forEach(i => {
   if (i.type === "checkbox") i.addEventListener("change", () => enregistrer(i));
   else { i.addEventListener("blur", () => enregistrer(i)); i.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); i.blur(); } }); i.addEventListener("input", () => erreurChamp(i, null)); }
 });
