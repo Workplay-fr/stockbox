@@ -19,7 +19,8 @@ export const VENUE = {                                              // produits 
   cartons: 1415535312, ruban: 1415535211, bulle: 1415535212, van: 1415535213, aide: 1415535313,
 };
 const CRENEAUX = [[8, 10], [10, 12], [14, 16], [18, 20]];          // heure de Paris
-const err = (s, m) => json(s, { ok: false, erreur: m });
+// Cloudflare remplace les réponses 502 par sa propre page d'erreur : les erreurs serveur partent en 200 avec ok:false.
+const err = (s, m, detail) => json(s >= 500 ? 200 : s, { ok: false, erreur: m, statut: s, ...(detail ? { detail: String(detail).slice(0, 300) } : {}) });
 const z = s => (s && !/Z$/.test(s) ? s + "Z" : s);
 
 // Heure de Paris → UTC (décembre : UTC+1, été : UTC+2), calculée sans bibliothèque.
@@ -67,7 +68,7 @@ async function etat(env, id) {
   const resas = (await lire(env, `/spaces/bookings?Booking_Coworker=${id.client}&from_Booking_FromTime=${isoZ(new Date())}&orderBy=FromTime&dir=0&size=10`).catch(() => ({ Records: [] }))).Records || [];
   const achats = (await lire(env, `/billing/coworkerproducts?CoworkerProduct_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=20`).catch(() => ({ Records: [] }))).Records || [];
   const venueIds = new Set(Object.values(VENUE));
-  const prochaine = resas.filter(r => Object.values(RESSOURCES).includes(Number(r.ResourceId)) && new Date(z(r.FromTime)) > new Date())[0] || null;
+  const venueAVenir = resas.filter(r => Object.values(RESSOURCES).includes(Number(r.ResourceId)) && new Date(z(r.FromTime)) > new Date())[0] || null;
 
   return {
     ok: true, demo: id.demo, maj: new Date().toISOString(),
@@ -82,7 +83,7 @@ async function etat(env, id) {
     plusGrand,
     factures: factures.map(f => ({ numero: f.InvoiceNumber, date: z(f.CreatedOn), total: Number(f.TotalAmount ?? f.Total ?? 0), payee: !!f.Paid })),
     dernierPassage: passages[0] ? z(passages[0].FromTime) : null,
-    prochaineVenue: prochaine ? { debut: z(prochaine.FromTime), fin: z(prochaine.ToTime) } : null,
+    prochaineVenue: venueAVenir ? { debut: z(venueAVenir.FromTime), fin: z(venueAVenir.ToTime) } : null,
     achatsVenue: achats.filter(a => venueIds.has(Number(a.ProductId))).slice(0, 8).map(a => ({ nom: a.ProductName, quantite: a.Quantity, date: z(a.CreatedOn) })),
   };
 }
@@ -294,7 +295,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
   }
   try { return json(200, await etat(env, id)); }
-  catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant."); }
+  catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant.", e.message); }
 }
 
 // ---------- Atlas dans l'espace client : il voit le compte et agit dans Nexudus avec les mêmes actions que les écrans ----------
