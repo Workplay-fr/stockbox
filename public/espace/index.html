@@ -189,7 +189,7 @@
     </section>
     <!-- MON COMPTE -->
     <section class="page" id="p-compte" aria-labelledby="t-compte">
-      <div class="tete"><div><div class="kick" data-t="compte-kick">&nbsp;</div><h1 id="t-compte">Mon compte.</h1><p class="chapo">Vos informations sont celles de votre fiche client Nexudus : ce que vous modifiez ici y est enregistré aussitôt.</p></div><span class="direct"><i></i>Fiche client Nexudus</span></div>
+      <div class="tete"><div><div class="kick" data-t="compte-kick">&nbsp;</div><h1 id="t-compte">Mon compte.</h1><p class="chapo">Vos informations sont celles de votre fiche client Nexudus. Chaque modification y est enregistrée dès que vous quittez le champ.</p></div><span class="direct"><i></i>Fiche client Nexudus</span></div>
       <form id="compte" class="rang" style="align-items:flex-start" novalidate>
         <div style="flex:1 1 420px;display:flex;flex-direction:column;gap:20px;min-width:0">
           <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:14px">
@@ -206,12 +206,12 @@
             <div class="champ"><label for="c-fnom">Nom sur les factures</label><input id="c-fnom" data-c="factNom"></div>
             <div class="champ"><label for="c-femail">E-mail de facturation</label><input id="c-femail" data-c="factEmail" type="email"></div>
             <div class="champ"><label for="c-tva">N° de TVA intracommunautaire</label><input id="c-tva" data-c="tva"></div>
-            <div class="fl mute" style="font-size:14px"><span>Moyen de paiement</span><span data-t="c-paiement">—</span></div>
+            <a class="fl mute lien-p" href="#paiements" style="font-size:14px;text-decoration:none"><span>Moyen de paiement</span><span><span data-t="c-paiement">—</span> ›</span></a>
           </div>
         </div>
         <div style="flex:1 1 380px;display:flex;flex-direction:column;gap:20px;min-width:0">
           <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:12px">
-            <h2>Notifications par e-mail</h2>
+            <div class="fl"><h2>Notifications par e-mail</h2><span class="etat-champ" id="etat-notif" aria-live="polite"></span></div>
             <label class="bascule"><input type="checkbox" data-c="avisFacture"><span>Nouvelle facture</span></label>
             <label class="bascule"><input type="checkbox" data-c="avisPaiement"><span>Paiement reçu</span></label>
             <label class="bascule"><input type="checkbox" data-c="avisEchec"><span>Paiement refusé</span></label>
@@ -226,7 +226,6 @@
             <div class="fl"><span class="mute">Client depuis</span><span data-t="c-depuis">—</span></div>
             <div class="fl"><span class="mute">Référence client</span><span data-t="c-ref">—</span></div>
           </div>
-          <button class="btn btn-tg" type="submit" id="c-enregistrer">Enregistrer les modifications</button>
           <div id="compte-retour" aria-live="polite"></div>
         </div>
       </form>

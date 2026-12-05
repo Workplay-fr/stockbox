@@ -350,11 +350,17 @@ $("#atlas-f").addEventListener("submit", e => { e.preventDefault(); const v = $(
 $("#atlas-sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) envoyerAtlas(b.textContent); });
 if (location.hash === "#atlas") { history.replaceState(null, "", "#box"); setTimeout(ouvrirAtlas, 600); }
 
-// ---------- Mon compte (fiche client Nexudus) ----------
+// ---------- Mon compte (fiche client Nexudus) : enregistrement automatique ----------
+// Chaque champ est écrit dans Nexudus quand on le quitte, les interrupteurs dès qu'on les touche.
+// Les écritures passent l'une après l'autre (Nexudus relit la fiche avant chaque mise à jour).
+const SAUVE = {};                                                    // dernière valeur enregistrée par champ
 function remplirCompte(c) {
-  document.querySelectorAll("#compte [data-c]").forEach(i => { if (i.type === "checkbox") i.checked = !!c[i.dataset.c]; else i.value = c[i.dataset.c] || ""; });
+  document.querySelectorAll("#compte [data-c]").forEach(i => {
+    if (i.type === "checkbox") i.checked = !!c[i.dataset.c]; else if (document.activeElement !== i) i.value = c[i.dataset.c] || "";
+    SAUVE[i.dataset.c] = i.type === "checkbox" ? i.checked : i.value;
+  });
   $("#c-email").value = c.email || "";
-  T("c-paiement", c.paiement || "Géré depuis le portail");
+  T("c-paiement", c.paiement || "Aucun");
   T("c-depuis", c.depuis ? new Date(c.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—");
   T("c-ref", String(c.reference || "—"));
   T("compte-kick", c.email || "");
@@ -367,12 +373,45 @@ async function chargerCompte() {
     if (!d.ok) throw new Error(d.erreur); DEMO = d.demo; remplirCompte(d.compte);
   } catch (er) { $("#compte-retour").innerHTML = KO(er.message || "Fiche illisible."); compteCharge = false; }
 }
-$("#compte").addEventListener("submit", async e => {
-  e.preventDefault(); const b = $("#c-enregistrer"); b.disabled = true; b.textContent = "Enregistrement dans Nexudus…";
-  const champs = {}; document.querySelectorAll("#compte [data-c]").forEach(i => { champs[i.dataset.c] = i.type === "checkbox" ? i.checked : i.value; });
-  try { const d = await api({ action: "compte", champs }); remplirCompte(d.compte); $("#compte-retour").innerHTML = OK("Enregistré dans votre fiche client Nexudus."); if (d.compte.nom) T("prenom", " " + d.compte.nom.split(" ")[0]); }
-  catch (er) { $("#compte-retour").innerHTML = KO(er.message); }
-  b.disabled = false; b.textContent = "Enregistrer les modifications";
+// Indicateur à côté du libellé du champ, message d'erreur sous le champ.
+function etatChamp(i) {
+  if (i.type === "checkbox") return $("#etat-notif");
+  const champ = i.closest(".champ"), lab = champ.querySelector("label");
+  let e = champ.querySelector(".etat-champ");
+  if (!e) { e = document.createElement("span"); e.className = "etat-champ"; e.setAttribute("aria-live", "polite"); lab.after(e); champ.classList.add("avec-etat"); }
+  return e;
+}
+function erreurChamp(i, m) {
+  const champ = i.closest(".champ"); if (!champ) return;
+  let e = champ.querySelector(".err-champ");
+  if (!m) { if (e) e.remove(); i.removeAttribute("aria-invalid"); return; }
+  if (!e) { e = document.createElement("div"); e.className = "err-champ"; e.id = "err-" + i.id; champ.appendChild(e); }
+  e.textContent = m; i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", e.id);
+}
+let file = Promise.resolve();
+function enregistrer(i) {
+  const k = i.dataset.c, v = i.type === "checkbox" ? i.checked : i.value.trim();
+  if (i.type !== "checkbox" && v === String(SAUVE[k] ?? "").trim()) return;
+  const etat = etatChamp(i);
+  etat.className = "etat-champ en-cours"; etat.textContent = "Enregistrement…";
+  file = file.then(async () => {
+    try {
+      const d = await api({ action: "compte", champs: { [k]: v } });
+      SAUVE[k] = v; erreurChamp(i, null);
+      etat.className = "etat-champ fait"; etat.textContent = "Enregistré ✓";
+      if (k === "nom" && d.compte.nom) { T("prenom", " " + d.compte.nom.split(" ")[0]); T("pm-nom", d.compte.nom); }
+      setTimeout(() => { if (etat.textContent === "Enregistré ✓") { etat.textContent = ""; etat.className = "etat-champ"; } }, 2600);
+    } catch (er) {
+      etat.className = "etat-champ"; etat.textContent = "";
+      if (i.type === "checkbox") { i.checked = !!SAUVE[k]; $("#compte-retour").innerHTML = KO(er.message); }
+      else erreurChamp(i, er.message || "Nexudus n'a pas pu enregistrer ce champ.");
+    }
+  });
+}
+$("#compte").addEventListener("submit", e => e.preventDefault());
+document.querySelectorAll("#compte input[data-c]").forEach(i => {
+  if (i.type === "checkbox") i.addEventListener("change", () => enregistrer(i));
+  else { i.addEventListener("blur", () => enregistrer(i)); i.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); i.blur(); } }); i.addEventListener("input", () => erreurChamp(i, null)); }
 });
 $("#mdp").addEventListener("click", async ev => {
   const b = ev.currentTarget; b.disabled = true;
