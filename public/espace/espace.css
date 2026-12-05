@@ -27,7 +27,8 @@ a{color:var(--txt)}button{font:inherit;color:inherit;cursor:pointer}
 /* Vue */
 .vue{flex:1;min-width:0;padding:30px clamp(18px,3vw,44px) 60px}
 .page{max-width:1120px;margin:0 auto;display:none;flex-direction:column;gap:20px}
-.page.on{display:flex;animation:up .7s var(--ease) both}
+.page.on{display:flex;animation:entre .18s ease-out both}
+@keyframes entre{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .tete{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px}
 .kick{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
