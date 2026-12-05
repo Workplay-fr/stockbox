@@ -280,7 +280,12 @@ export async function onRequestGet({ request, env, waitUntil }) {
     } catch (e) { console.error("document", e.message); return err(502, "Document indisponible pour le moment."); }
   }
   if (q.has("dossier")) {
-    try { return json(200, { ok: true, fichiers: await dossier(env, id) }); }
+    try {
+      const fichiers = await dossier(env, id);
+      // Contrat ou attestation absents du dossier : rangés dans Nexudus après la réponse (requête à part, pour rester léger).
+      if (!fichiers.some(f => f.type === "contrat") || !fichiers.some(f => f.type === "assurance")) waitUntil(ranger(env, id, fichiers).catch(e => console.error("ranger", e.message)));
+      return json(200, { ok: true, fichiers });
+    }
     catch (e) { console.error("dossier", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
   }
   if (q.has("fichier")) return await fichier(env, id, Number(q.get("fichier")));
@@ -288,7 +293,6 @@ export async function onRequestGet({ request, env, waitUntil }) {
     try { return json(200, { ok: true, departements: AIDE, faq: await faq(env), tickets: await tickets(env, id) }); }
     catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
   }
-  if (waitUntil) waitUntil(ranger(env, id).catch(e => console.error("ranger", e.message)));   // contrat et attestation rangés dans Nexudus s'ils manquent
   try { return json(200, await etat(env, id)); }
   catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant."); }
 }

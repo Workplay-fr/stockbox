@@ -27,9 +27,13 @@ document.querySelector('[data-vers="factures"]').addEventListener("click", () =>
 const h = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Paris" }).format(new Date()));
 if (h < 6 || h >= 22) document.querySelectorAll("[data-ouvert]").forEach(e => { e.querySelector("span:last-child").textContent = e.classList.contains("kick") ? "Centre fermé · accès 6h – 22h" : "Fermé"; e.querySelector(".pt").style.background = "#FF8A7A"; });
 
-async function api(corps) {
+async function api(corps, essai = 0) {
   const r = await fetch("/api/espace", corps ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) } : {});
-  const d = await r.json().catch(() => ({ ok: false, erreur: "Réponse illisible." }));
+  const d = await r.json().catch(() => null);
+  if (!d) {                                                       // réponse coupée en route : une nouvelle tentative pour une lecture
+    if (!corps && essai < 1) { await new Promise(ok => setTimeout(ok, 1200)); return api(corps, essai + 1); }
+    throw new Error(`Le serveur n'a pas répondu correctement (code ${r.status}). Rechargez la page.`);
+  }
   if (d.connexion) { location.replace("/espace/connexion/?suite=" + encodeURIComponent(location.hash || "")); throw new Error("Connexion requise"); }
   if (!d.ok) throw new Error(d.erreur || "Erreur");
   return d;
