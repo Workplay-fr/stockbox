@@ -419,3 +419,5 @@ $("#mdp").addEventListener("click", async ev => {
   catch (er) { $("#mdp-retour").innerHTML = KO(er.message); b.disabled = false; }
 });
 montrer();
+// Les ancres de page portent le même nom qu'un élément (#compte, #paiement…) : on reste en haut de page.
+requestAnimationFrame(() => scrollTo(0, 0));

@@ -268,3 +268,4 @@ dialog.portail iframe{width:100%;height:min(620px,70vh);border:0;border-radius:1
 .err-champ{font-size:13px;color:#FFB4A8}
 .champ input[aria-invalid=true]{border-color:#FF8A7A}
 .lien-p:hover{color:var(--txt)}
+@media (max-width:767.98px){#paiement .tag{display:none}.moyen{flex-wrap:wrap}.moyen .btn{margin-left:auto}}
