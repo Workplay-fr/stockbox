@@ -6,6 +6,7 @@
 //   POST { action: "demande" }  → carte dans le CRM (agrandir le box, ajuster l'assurance)
 //   POST { action: "preavis" }  → date de fin posée sur le contrat (sur le client de démo : carte CRM seulement)
 import { qui } from "../../lib/client.js";
+import { dossier, ranger } from "../../lib/dossier.js";
 import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } from "../../lib/nexudus.js";
 
 const RESPONSABLE = 1417540719;                                     // Matthias Cohen-Hadria
@@ -171,7 +172,7 @@ async function historique(env, id) {
 // ---------- Documents (page imprimable, à enregistrer en PDF) ----------
 const echap = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const dateFr = d => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }) : "—";
-async function document(env, id, quoi) {
+export async function document(env, id, quoi) {
   const [e, c] = [await etat(env, id), await lire(env, `/spaces/coworkers/${id.client}`)];
   const adresse = [c.Address, [c.PostCode, c.CityName].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Adresse non renseignée";
   const ref = `SBX-${e.contrat.id}`;
@@ -214,6 +215,20 @@ h1{font-size:28px;margin:18px 0 4px;letter-spacing:-.02em}.ent{color:#5D6B65;mar
 <button class="imp" onclick="print()">Imprimer ou enregistrer en PDF</button></body></html>`;
 }
 
+// Ouvre un fichier du dossier Nexudus. Le fichier est servi par Nexudus quand c'est possible,
+// sinon le site rend le même document à partir des mêmes données Nexudus.
+async function fichier(env, id, fid) {
+  const f = (await dossier(env, id)).find(x => x.id === fid);
+  if (!f) return new Response("Document introuvable.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  try {
+    const r = await fetch(`https://stockbox.spaces.nexudus.com/en/Content/CoworkerDataFile/${fid}`, { headers: { authorization: "Basic " + btoa(`${env.NEXUDUS_USER}:${env.NEXUDUS_PASSWORD}`) }, redirect: "follow" });
+    const t = r.headers.get("content-type") || "";
+    if (r.ok && /pdf|octet-stream/i.test(t)) return new Response(r.body, { headers: { "content-type": t.includes("pdf") ? "application/pdf" : t, "content-disposition": "inline", "cache-control": "no-store" } });
+  } catch (e) { console.error("fichier", e.message); }
+  const h = await document(env, id, f.type === "assurance" ? "assurance" : "contrat");
+  return new Response(h || "Document indisponible.", { status: h ? 200 : 404, headers: { "content-type": h ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
+
 // ---------- FAQ (articles de la localisation dans Nexudus, ceux du portail et de l'IA) ----------
 let faqCache = null, faqT = 0;
 async function faq(env) {
@@ -244,7 +259,7 @@ async function tickets(env, id) {
   return res;
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   if (!pret(env)) return err(503, "L'espace client n'est pas encore relié à Nexudus.");
   const id = await qui(request, env);
   if (!id) return json(401, { ok: false, connexion: true, erreur: "Connectez-vous pour voir votre espace." });
@@ -264,10 +279,16 @@ export async function onRequestGet({ request, env }) {
       return new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     } catch (e) { console.error("document", e.message); return err(502, "Document indisponible pour le moment."); }
   }
+  if (q.has("dossier")) {
+    try { return json(200, { ok: true, fichiers: await dossier(env, id) }); }
+    catch (e) { console.error("dossier", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
+  }
+  if (q.has("fichier")) return await fichier(env, id, Number(q.get("fichier")));
   if (new URL(request.url).searchParams.has("aide")) {
     try { return json(200, { ok: true, departements: AIDE, faq: await faq(env), tickets: await tickets(env, id) }); }
     catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
   }
+  if (waitUntil) waitUntil(ranger(env, id).catch(e => console.error("ranger", e.message)));   // contrat et attestation rangés dans Nexudus s'ils manquent
   try { return json(200, await etat(env, id)); }
   catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant."); }
 }

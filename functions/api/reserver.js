@@ -2,13 +2,14 @@
 // Dans Nexudus : fiche client (avec compte portail), contrat de la formule de la taille, box attribué au contrat,
 // assurance en produit mensuel du contrat, frais de dossier et accessoires en frais uniques, premier mois offert avec BIENVENUE.
 import { cookieClient } from "../../lib/client.js";
+import { ranger } from "../../lib/dossier.js";
 import { catalogue, oublier, nx, contact, pret, json, nettoie, emailValide, limite, isoZ, CFG, CODE_PROMO } from "../../lib/nexudus.js";
 
 const err = (s, m) => json(s, { ok: false, erreur: m });
 const ref = () => "SB-" + Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 const jourValide = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !isNaN(new Date(s + "T12:00:00Z"));
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!pret(env)) return err(503, "Le site n'est pas encore relié à Nexudus.");
   let d; try { d = await request.json(); } catch { return err(400, "Demande illisible."); }
   if (d.site) return json(200, { ok: true, reference: ref() });                       // champ piège : robot
@@ -74,6 +75,8 @@ export async function onRequestPost({ request, env }) {
     const aPayer = premierMois + (assurance ? assurance.prix : 0) + c.produits.fraisDossier.prix + accessoires.reduce((s, a) => s + a.prix, 0);
     const rep = json(200, { ok: true, reference, box: { nom: box.nom, etage, taille: box.taille }, debut, mensuel, aPayer, promo, contrat: idContrat });
     rep.headers.append("set-cookie", await cookieClient(env, client.id, idContrat));   // l'espace client affichera ce box
+    // Contrat généré par Nexudus et attestation d'assurance rangés dans le dossier du client, partagés dans son portail.
+    if (waitUntil) waitUntil(ranger(env, { client: client.id, contrat: idContrat }).catch(e => console.error("ranger", e.message)));
     return rep;
   } catch (e) {
     console.error("reserver", e.message);

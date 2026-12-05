@@ -19,6 +19,7 @@ const versInterne = s => (typeof s === "string" && s.startsWith("/") && !s.start
 export async function onRequest({ request, env, next, waitUntil }) {
   const url = new URL(request.url), p = url.pathname;
   if (p.startsWith("/img/") || p === "/favicon.svg" || p === "/robots.txt") return next();
+  if (p.startsWith("/attestation/")) return next();          // lien signé, vérifié par la fonction (lu par Nexudus)
   const secrets = [env.SITE_PASSWORD, env.SITE_PASSWORD_2].filter(Boolean);
   const jetons = await Promise.all(secrets.map(jeton));
 

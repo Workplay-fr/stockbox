@@ -18,7 +18,7 @@ function montrer() {
   document.querySelectorAll(".nv[data-p]").forEach(a => a.classList.toggle("on", a.dataset.p === p));
   if (p === "aide" && !aideCharge) chargerAide();
   if (p === "compte" && !compteCharge) chargerCompte();
-  if (p === "contrat") chargerHistorique();
+  if (p === "contrat") { chargerHistorique(); chargerDossier(); }
 }
 addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); }); montrer();
 document.querySelector('[data-vers="factures"]').addEventListener("click", () => setTimeout(() => $("#factures").scrollIntoView({ behavior: "smooth" }), 50));
@@ -69,7 +69,7 @@ function remplir(e) {
     T("plus-texte", `Le box ${e.plusGrand.nom} (${e.plusGrand.taille} m², ${e.plusGrand.etage == e.box.etage ? "même étage" : "étage " + e.plusGrand.etage}) est libre en ce moment, à ${eur(e.plusGrand.prix)} par mois, soit ${eur(e.plusGrand.ecart)} de plus. Nous y déplaçons vos affaires.`);
     T("plus-bouton", `Demander le box ${e.plusGrand.nom}`);
   } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
-  $("#doc-assurance").hidden = !e.assurance;
+  if ($("#doc-assurance")) $("#doc-assurance").hidden = !e.assurance;
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
   $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span></span><span style="display:flex;gap:10px;align-items:center"><b style="font-weight:600">${eur(f.total)}</b><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : "À payer"}</span></span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
@@ -238,6 +238,18 @@ async function chargerHistorique() {
   } catch (er) { $("#historique").innerHTML = `<li>${sur(er.message || "Historique indisponible.")}</li>`; histT = 0; }
 }
 
+// ---------- Mes documents : les fichiers du dossier client dans Nexudus ----------
+var dossT = 0;
+async function chargerDossier() {
+  if (Date.now() - dossT < 30e3) return; dossT = Date.now();
+  try {
+    const r = await fetch("/api/espace?dossier"); const d = await r.json();
+    if (!d.ok || !d.fichiers.length) { dossT = d.ok ? Date.now() - 20e3 : 0; return; }      // pas encore rangé : on garde les liens par défaut
+    const NOM = { contrat: "Contrat de location", assurance: "Attestation d'assurance" };
+    $("#documents").innerHTML = d.fichiers.map((f, i) => `<a href="/api/espace?fichier=${f.id}" target="_blank" rel="noopener"${i ? "" : ' style="border-top:0"'}><span>${sur(NOM[f.type] || f.nom)}<br><small class="mute">Rangé le ${quandCourt(f.date)}${f.signe ? " · signé" : f.signature ? " · signature demandée" : ""}</small></span><span class="mute">Ouvrir</span></a>`).join("");
+  } catch { dossT = 0; }
+}
+
 // ---------- Atlas (connaît le compte, agit dans Nexudus) ----------
 const HIST = [];
 function bulle(texte, moi, attente) { const d = document.createElement("div"); d.className = "m" + (moi ? " moi" : "") + (attente ? " attente" : ""); d.textContent = texte; $("#atlas-fil").appendChild(d); $("#atlas-fil").scrollTop = 1e6; return d; }
@@ -257,7 +269,7 @@ async function envoyerAtlas(texte) {
   try {
     const d = await api({ action: "atlas", historique: HIST });
     att.remove(); bulle(d.texte || "C'est fait."); HIST.push({ role: "assistant", content: d.texte || "C'est fait." });
-    if ((d.rafraichir || []).length) { charger(); histT = 0; aideCharge = false; compteCharge = false; const p = location.hash.slice(1); if (p === "aide") chargerAide(); if (p === "compte") chargerCompte(); if (p === "contrat") chargerHistorique(); }
+    if ((d.rafraichir || []).length) { charger(); histT = 0; aideCharge = false; compteCharge = false; const p = location.hash.slice(1); if (p === "aide") chargerAide(); if (p === "compte") chargerCompte(); if (p === "contrat") { chargerHistorique(); chargerDossier(); } }
   } catch (er) { att.remove(); bulle(er.message || "Atlas ne répond pas pour le moment."); }
   $("#atlas-in").disabled = false; $("#atlas-in").focus();
 }
