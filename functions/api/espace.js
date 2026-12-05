@@ -142,6 +142,78 @@ function profil(c) {
   return p;
 }
 
+// ---------- Historique (tout ce que Nexudus sait du client, du plus récent au plus ancien) ----------
+async function historique(env, id) {
+  const ev = [];
+  const recs = async chemin => ((await lire(env, chemin).catch(() => ({ Records: [] }))).Records || []);
+  const contrats = (await liste(env, "/billing/coworkercontracts", `CoworkerContract_Coworker=${id.client}`, 1).catch(() => []))
+    .filter(c => Number(c.CoworkerId) === id.client && Number(c.IssuedById) === CFG.business);
+  for (const c of contrats) {
+    const box = String(c.FloorPlanDeskNames || "").split(/[,;]/)[0].trim();
+    ev.push({ type: "contrat", date: z(c.StartDate), titre: `Début du contrat ${c.TariffName}${box ? ` · box ${box}` : ""}`, detail: `${Number(c.TariffPrice || 0)} € par mois, sans engagement` });
+    if (c.CancellationDate) ev.push({ type: "fin", date: z(c.CancellationDate), titre: `Fin du contrat ${c.TariffName}${box ? ` · box ${box}` : ""}`, detail: new Date(z(c.CancellationDate)) > new Date() ? "Préavis donné" : "Contrat terminé" });
+  }
+  const assur = await recs(`/billing/contractproducts?ContractProduct_CoworkerContract=${id.contrat}&size=10`);
+  for (const a of assur.filter(x => Number(x.CoworkerContractId) === id.contrat)) ev.push({ type: "assurance", date: z(a.CreatedOn), titre: `Souscription : ${a.ProductName}`, detail: "Ajoutée au loyer mensuel" });
+  for (const f of await recs(`/billing/coworkerinvoices?CoworkerInvoice_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=12`)) if (Number(f.CoworkerId) === id.client)
+    ev.push({ type: "facture", date: z(f.CreatedOn), titre: `Facture ${f.InvoiceNumber}`, detail: `${Number(f.TotalAmount || 0)} € · ${f.Paid ? "payée" : "à payer"}` });
+  for (const a of await recs(`/billing/coworkerproducts?CoworkerProduct_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=15`)) if (Number(a.CoworkerId) === id.client)
+    ev.push({ type: "achat", date: z(a.SaleDate || a.CreatedOn), titre: `${a.Quantity > 1 ? a.Quantity + " × " : ""}${a.ProductName}`, detail: a.Invoiced ? "Facturé" : "Sur la prochaine facture" });
+  for (const r of await recs(`/spaces/bookings?Booking_Coworker=${id.client}&orderBy=FromTime&dir=1&size=15`)) if (Number(r.CoworkerId) === id.client)
+    ev.push({ type: "reservation", date: z(r.FromTime), titre: `Réservation : ${r.ResourceName}`, detail: new Date(z(r.FromTime)) > new Date() ? "À venir" : "Passée" });
+  for (const c of await recs(`/spaces/checkins?Checkin_Coworker=${id.client}&orderBy=FromTime&dir=1&size=15`)) if (Number(c.CoworkerId) === id.client)
+    ev.push({ type: "passage", date: z(c.FromTime), titre: "Passage au box", detail: "Ouverture enregistrée" });
+  for (const t of await recs(`/support/helpdeskmessages?HelpDeskMessage_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=10`)) if (Number(t.CoworkerId) === id.client && Number(t.BusinessId) === CFG.business)
+    ev.push({ type: "demande", date: z(t.CreatedOn), titre: `Demande : ${t.Subject}`, detail: t.Closed ? "Résolue" : "En cours" });
+  return ev.filter(e => e.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+}
+
+// ---------- Documents (page imprimable, à enregistrer en PDF) ----------
+const echap = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dateFr = d => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }) : "—";
+async function document(env, id, quoi) {
+  const [e, c] = [await etat(env, id), await lire(env, `/spaces/coworkers/${id.client}`)];
+  const adresse = [c.Address, [c.PostCode, c.CityName].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Adresse non renseignée";
+  const ref = `SBX-${e.contrat.id}`;
+  let titre, corps;
+  if (quoi === "assurance") {
+    if (!e.assurance) return null;
+    const plafond = (e.assurance.nom.match(/([\d\s ]+)\s*€/) || [])[1]?.trim() || "—";
+    titre = "Attestation d'assurance";
+    corps = `<p class="ent">Garantie Contenu Box+ · Police n° ${ref}-A</p>
+<p>La société <b>Mutuelle des Entrepôts</b>, assureur partenaire de StockBox, atteste que :</p>
+<table><tr><th>Assuré</th><td>${echap(c.FullName)}<br>${echap(adresse)}</td></tr>
+<tr><th>Lieu de stockage</th><td>StockBox Saint-Ouen, 14 passage des Malles, 93400 Saint-Ouen<br>Box ${echap(e.box.nom)} · ${echap(e.box.etageNom)} · ${echap(e.box.formule)}</td></tr>
+<tr><th>Formule</th><td>${echap(e.assurance.nom)} · ${e.assurance.prix} € par mois</td></tr>
+<tr><th>Plafond par sinistre</th><td>${echap(plafond)} €</td></tr>
+<tr><th>Garanties</th><td>Vol avec effraction, incendie et explosion, dégâts des eaux, catastrophes naturelles, bris accidentel lors de la manutention par l'équipe StockBox</td></tr>
+<tr><th>Franchise</th><td>150 € par sinistre</td></tr>
+<tr><th>Prise d'effet</th><td>${dateFr(e.contrat.debut)}, reconduite chaque mois avec le contrat de location</td></tr></table>
+<p class="petit">Exclusions principales : biens interdits au règlement intérieur, espèces et titres, bijoux au-delà de 1 500 €, dommages dus à une humidité préexistante. En cas de sinistre, déclarez-le dans les 5 jours ouvrés depuis « Aide et demandes ».</p>`;
+  } else {
+    titre = "Contrat de location de box";
+    corps = `<p class="ent">Contrat n° ${ref}</p>
+<table><tr><th>Bailleur</th><td>StockBox Saint-Ouen, 14 passage des Malles, 93400 Saint-Ouen</td></tr>
+<tr><th>Locataire</th><td>${echap(c.FullName)}${c.CompanyName ? `, ${echap(c.CompanyName)}` : ""}<br>${echap(adresse)}<br>${echap(c.Email)}</td></tr>
+<tr><th>Box loué</th><td>Box ${echap(e.box.nom)} · ${echap(e.box.etageNom)} · ${echap(e.box.formule)}</td></tr>
+<tr><th>Loyer</th><td>${e.contrat.loyer} € par mois${e.assurance ? `, plus ${echap(e.assurance.nom)} à ${e.assurance.prix} € par mois` : ""}</td></tr>
+<tr><th>Prise d'effet</th><td>${dateFr(e.contrat.debut)}</td></tr>
+<tr><th>Durée</th><td>Au mois, sans engagement. Préavis de ${e.contrat.preavisJours} jours.${e.contrat.fin ? ` Fin prévue le ${dateFr(e.contrat.fin)}.` : ""}</td></tr>
+<tr><th>Accès</th><td>Tous les jours de 6h à 22h avec un code personnel</td></tr>
+<tr><th>Paiement</th><td>Mensuel, par prélèvement automatique à la date anniversaire</td></tr></table>
+<p class="petit">Le locataire s'engage à ne stocker aucun bien interdit (produits dangereux ou inflammables, denrées périssables, armes, animaux) et à fermer son box avec son propre cadenas. Contrat enregistré dans Nexudus le ${dateFr(e.contrat.debut)}.</p>`;
+  }
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titre} · StockBox</title><meta name="robots" content="noindex">
+<style>body{margin:0;background:#eef0ec;font:15px/1.55 system-ui,sans-serif;color:#13241E}.f{max-width:760px;margin:24px auto;background:#fff;padding:48px 56px;position:relative;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.08)}
+.f::after{content:"DOCUMENT DE DÉMONSTRATION";position:absolute;top:44%;left:-10%;width:120%;text-align:center;transform:rotate(-24deg);font:700 54px system-ui;color:rgba(242,140,40,.13);pointer-events:none}
+h1{font-size:28px;margin:18px 0 4px;letter-spacing:-.02em}.ent{color:#5D6B65;margin:0 0 22px}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #e3e6e1}th{width:34%;color:#5D6B65;font-weight:600}
+.petit{font-size:13px;color:#5D6B65}.marque{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}.pied{margin-top:28px;font-size:12px;color:#8a958f}.imp{display:block;margin:0 auto 24px;padding:12px 22px;border:0;border-radius:999px;background:#F28C28;font-weight:600;cursor:pointer}
+@media print{body{background:#fff}.f{box-shadow:none;margin:0}.imp{display:none}}@media(max-width:700px){.f{padding:28px 22px;margin:0}}</style></head>
+<body><div class="f"><div class="marque"><svg width="28" height="28" viewBox="0 0 32 32"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg>StockBox</div>
+<h1>${titre}</h1>${corps}<p class="pied">Fait à Saint-Ouen le ${dateFr(new Date())}. Données lues dans Nexudus. StockBox et la Mutuelle des Entrepôts sont des entreprises fictives créées pour une démonstration : ce document n'a aucune valeur.</p></div>
+<button class="imp" onclick="print()">Imprimer ou enregistrer en PDF</button></body></html>`;
+}
+
 // ---------- FAQ (articles de la localisation dans Nexudus, ceux du portail et de l'IA) ----------
 let faqCache = null, faqT = 0;
 async function faq(env) {
@@ -180,12 +252,164 @@ export async function onRequestGet({ request, env }) {
     try { return json(200, { ok: true, demo: id.demo, compte: profil(await lire(env, `/spaces/coworkers/${id.client}`)) }); }
     catch (e) { console.error("compte", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
   }
+  const q = new URL(request.url).searchParams;
+  if (q.has("historique")) {
+    try { return json(200, { ok: true, evenements: await historique(env, id) }); }
+    catch (e) { console.error("historique", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
+  }
+  if (q.has("document")) {
+    try {
+      const h = await document(env, id, q.get("document") === "assurance" ? "assurance" : "contrat");
+      if (!h) return new Response("Aucune assurance StockBox sur ce contrat.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      return new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    } catch (e) { console.error("document", e.message); return err(502, "Document indisponible pour le moment."); }
+  }
   if (new URL(request.url).searchParams.has("aide")) {
     try { return json(200, { ok: true, departements: AIDE, faq: await faq(env), tickets: await tickets(env, id) }); }
     catch (e) { console.error("aide", e.message); return err(502, "Le helpdesk ne répond pas pour le moment."); }
   }
   try { return json(200, await etat(env, id)); }
   catch (e) { console.error("espace", e.message); return err(502, "Nexudus ne répond pas pour le moment. Réessayez dans un instant."); }
+}
+
+// ---------- Atlas dans l'espace client : il voit le compte et agit dans Nexudus avec les mêmes actions que les écrans ----------
+const OUTILS_CLIENT = [
+  { name: "lire_compte", description: "Relit dans Nexudus le box, le contrat, l'assurance, les factures, le dernier passage et la prochaine venue du client.", input_schema: { type: "object", properties: {} } },
+  { name: "lire_historique", description: "Historique complet du client dans Nexudus : contrats, assurance, factures, achats, réservations, passages, demandes.", input_schema: { type: "object", properties: {} } },
+  { name: "ouvrir_box", description: "Ouvre le box du client et enregistre le passage dans Nexudus. Seulement si le client le demande explicitement.", input_schema: { type: "object", properties: {} } },
+  { name: "preparer_venue", description: "Réserve une venue : vend les produits (facturés) et réserve chariot et quai sur le créneau. Seulement après un oui explicite sur le récapitulatif et le total.", input_schema: { type: "object", properties: {
+    jour: { type: "string", description: "AAAA-MM-JJ, dans les 30 prochains jours, pas aujourd'hui" }, creneau: { type: "integer", enum: [0, 1, 2, 3], description: "0 = 8h-10h, 1 = 10h-12h, 2 = 14h-16h, 3 = 18h-20h" },
+    articles: { type: "object", properties: { cartons: { type: "integer" }, ruban: { type: "integer" }, bulle: { type: "integer" }, van: { type: "integer" }, aide: { type: "integer" }, chariot: { type: "integer" }, quai: { type: "integer" } } } }, required: ["jour", "creneau", "articles"] } },
+  { name: "demander_box_plus_grand", description: "Envoie à l'équipe (CRM Nexudus) la demande de passer au box plus grand libre. Après un oui explicite.", input_schema: { type: "object", properties: {} } },
+  { name: "demander_assurance", description: "Envoie à l'équipe (CRM Nexudus) la demande de changer d'assurance. Après un oui explicite.", input_schema: { type: "object", properties: { assurance_id: { type: "integer" } }, required: ["assurance_id"] } },
+  { name: "donner_preavis", description: "Donne le préavis de départ (fin du contrat dans le délai de préavis). Uniquement après une confirmation très explicite.", input_schema: { type: "object", properties: {} } },
+  { name: "ouvrir_demande", description: "Ouvre un ticket dans le helpdesk Nexudus.", input_schema: { type: "object", properties: { departement: { type: "string", enum: ["acces", "box", "facturation"] }, sujet: { type: "string" }, message: { type: "string" } }, required: ["departement", "sujet", "message"] } },
+  { name: "modifier_coordonnees", description: "Met à jour la fiche client Nexudus. Ne passer que les champs à changer.", input_schema: { type: "object", properties: { telephone: { type: "string" }, adresse: { type: "string" }, cp: { type: "string" }, ville: { type: "string" }, societe: { type: "string" }, factEmail: { type: "string" }, factNom: { type: "string" } } } },
+  { name: "envoyer_lien_mot_de_passe", description: "Fait envoyer par Nexudus un lien pour changer de mot de passe.", input_schema: { type: "object", properties: {} } },
+];
+const PAGE_APRES = { ouvrir_box: "box", preparer_venue: "box", demander_box_plus_grand: "contrat", demander_assurance: "contrat", donner_preavis: "contrat", ouvrir_demande: "aide", modifier_coordonnees: "compte" };
+
+async function outilClient(env, id, nom, e) {
+  switch (nom) {
+    case "lire_compte": return await etat(env, id);
+    case "lire_historique": return { evenements: (await historique(env, id)).slice(0, 30) };
+    case "ouvrir_box": return await agir(env, id, { action: "ouvrir" });
+    case "preparer_venue": return await agir(env, id, { action: "venue", jour: e.jour, creneau: e.creneau, articles: e.articles || {} });
+    case "demander_box_plus_grand": return await agir(env, id, { action: "demande", sujet: "agrandir" });
+    case "demander_assurance": return await agir(env, id, { action: "demande", sujet: "assurance", assurance: e.assurance_id });
+    case "donner_preavis": return await agir(env, id, { action: "preavis" });
+    case "ouvrir_demande": return await agir(env, id, { action: "ticket", departement: { acces: AIDE[0].id, box: AIDE[1].id, facturation: AIDE[2].id }[e.departement], sujet: e.sujet, message: e.message });
+    case "modifier_coordonnees": return await agir(env, id, { action: "compte", champs: e || {} });
+    case "envoyer_lien_mot_de_passe": return await agir(env, id, { action: "motdepasse" });
+  }
+  return { ok: false, erreur: "Outil inconnu." };
+}
+
+async function atlas(env, id, d, request) {
+  if (!env.ANTHROPIC_API_KEY) throw pub(503, "Atlas n'est pas disponible pour le moment.");
+  if (limite(request, "atlas-client", 40, 30 * 60e3)) throw pub(429, "Beaucoup de messages d'un coup : réessayez dans quelques minutes.");
+  const h = (Array.isArray(d.historique) ? d.historique : []).filter(m => m && typeof m.content === "string" && m.content.trim()).slice(-16);
+  const messages = h.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content).slice(0, 2000) }));
+  while (messages.length && messages[0].role !== "user") messages.shift();
+  if (!messages.length) throw pub(400, "Message vide.");
+  const [compte, questions] = [await etat(env, id), await faq(env).catch(() => [])];
+  const tz = new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date());
+  const systeme = `Tu es Atlas, l'assistant de StockBox Saint-Ouen, dans l'espace client de ${compte.client.nom}. Nous sommes le ${tz} (heure de Paris).
+Tu connais son compte (lu dans Nexudus) et tu peux agir pour lui avec tes outils : ouvrir son box, préparer une venue (cartons, ruban, papier bulle, utilitaire, aide au chargement facturés ; chariot et quai offerts), demander un box plus grand ou une autre assurance, donner son préavis, ouvrir une demande au helpdesk, modifier ses coordonnées, envoyer un lien de mot de passe, lire son historique.
+Prix des produits de venue : cartons 2,50 € pièce, ruban et marqueur 4,90 €, papier bulle 10 m 7,90 €, utilitaire 12 m³ 39 € les 3 h (1 maximum), aide au chargement 35 € l'heure, chariot et quai offerts. Créneaux : 8h-10h, 10h-12h, 14h-16h, 18h-20h, à partir de demain et dans les 30 jours.
+Règles : français, vouvoiement, 1 à 4 phrases, chaleureux et précis, pas d'emoji, pas de titres. Tu n'affirmes que ce qui est dans le COMPTE, la FAQ ou les résultats d'outils. Avant toute action payante, un préavis, un changement d'assurance ou de box, ou une modification de fiche : récapitule (avec le total) et attends un oui explicite. Ouvrir le box, lire le compte ou l'historique : fais-le directement. Après une action, dis clairement ce qui a été enregistré dans Nexudus. Si un outil échoue, dis-le simplement et propose d'ouvrir une demande.${compte.demo ? "\nC'est le compte de démonstration de Camille : tout fonctionne réellement dans Nexudus, mais le préavis n'y change pas le contrat." : ""}
+COMPTE : ${JSON.stringify({ client: compte.client.nom, box: compte.box, contrat: compte.contrat, assurance: compte.assurance, assurances_possibles: compte.assurances, box_plus_grand_libre: compte.plusGrand, factures: compte.factures, dernier_passage: compte.dernierPassage, prochaine_venue: compte.prochaineVenue })}
+FAQ : ${JSON.stringify(questions.map(q => ({ q: q.question, r: String(q.reponse).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() })))}`;
+  const faits = new Set();
+  for (let tour = 0; tour < 6; tour++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: 700, system: systeme, tools: OUTILS_CLIENT, messages }),
+    });
+    const rep = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error("atlas", r.status, JSON.stringify(rep).slice(0, 200)); throw pub(503, "Atlas est momentanément indisponible. Réessayez dans un instant."); }
+    messages.push({ role: "assistant", content: rep.content });
+    const appels = (rep.content || []).filter(b => b.type === "tool_use");
+    if (rep.stop_reason !== "tool_use" || !appels.length)
+      return { texte: (rep.content || []).filter(b => b.type === "text").map(b => b.text).join("\n").trim(), rafraichir: [...faits] };
+    const res = [];
+    for (const a of appels) {
+      let out;
+      try { out = await outilClient(env, id, a.name, a.input || {}); if (PAGE_APRES[a.name]) faits.add(PAGE_APRES[a.name]); }
+      catch (er) { console.error("atlas outil", a.name, er.message); out = { ok: false, erreur: er.public ? er.message : "Nexudus n'a pas pu enregistrer l'action." }; }
+      res.push({ type: "tool_result", tool_use_id: a.id, content: JSON.stringify(out).slice(0, 6000) });
+    }
+    messages.push({ role: "user", content: res });
+  }
+  return { texte: "C'est noté. Dites-moi si je peux faire autre chose.", rafraichir: [...faits] };
+}
+
+// Toutes les actions de l'espace client, partagées par les écrans et par Atlas.
+const pub = (statut, message) => Object.assign(new Error(message), { public: true, statut });
+async function agir(env, id, d) {
+  if (d.action === "ouvrir") {
+    const maintenant = new Date();
+    await nx(env, "POST", "/spaces/checkins", { CoworkerId: id.client, BusinessId: CFG.business, FromTime: isoZ(maintenant), ToTime: isoZ(new Date(maintenant.getTime() + 15 * 60e3)) });
+    return { quand: isoZ(maintenant) };
+  }
+  if (d.action === "venue") return { ...(await venue(env, id, d)) };
+  if (d.action === "demande") {
+    const e = await etat(env, id);
+    if (d.sujet === "agrandir" && e.plusGrand) {
+      await carteCrm(env, id, `Agrandir : box ${e.box.nom} → ${e.plusGrand.nom}`, [`Demande faite depuis l'espace client.`, `Box actuel ${e.box.nom} (${e.box.formule}). Box proposé : ${e.plusGrand.nom}, ${e.plusGrand.prix} € par mois (+ ${e.plusGrand.ecart} €).`, `Déménagement des affaires par l'équipe à planifier.`].join("\n"));
+      return {  };
+    }
+    if (d.sujet === "assurance") {
+      const cible = e.assurances.find(a => a.id === Number(d.assurance)) || e.assurances[e.assurances.length - 1];
+      await carteCrm(env, id, `Assurance : passer à ${cible.nom}`, [`Demande faite depuis l'espace client.`, `Assurance actuelle : ${e.assurance ? e.assurance.nom : "aucune"}.`, `Souhaitée : ${cible.nom}, ${cible.prix} € par mois. À ajouter au contrat ${e.contrat.id}.`].join("\n"));
+      return {  };
+    }
+    throw pub(400, "Demande inconnue.");
+  }
+  if (d.action === "preavis") {
+    const ct = await lire(env, `/billing/coworkercontracts/${id.contrat}`);
+    const fin = new Date(Date.now() + (ct.CancellationLimitDays ?? 15) * 864e5);
+    const finJour = isoZ(new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth(), fin.getUTCDate())));
+    await carteCrm(env, id, `Préavis : box ${String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0]}`, `Préavis donné depuis l'espace client. Fin souhaitée le ${finJour.slice(0, 10).split("-").reverse().join("/")}.${id.demo ? "\n(Client de démonstration : contrat laissé tel quel.)" : ""}`);
+    if (!id.demo) await nx(env, "PUT", "/billing/coworkercontracts", { ...ct, CancellationDate: finJour });
+    return { fin: finJour, applique: !id.demo };
+  }
+  if (d.action === "compte") {
+    const c = await lire(env, `/spaces/coworkers/${id.client}`);
+    const maj = {};
+    for (const [k, [n, max]] of Object.entries(CHAMPS)) if (k in (d.champs || {})) maj[n] = String(d.champs[k] ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) || null;
+    for (const [k, n] of Object.entries(PREFS)) if (k in (d.champs || {})) maj[n] = !!d.champs[k];
+    if ("FullName" in maj && (!maj.FullName || maj.FullName.length < 2)) throw pub(400, "Indiquez votre nom.");
+    if (maj.BillingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(maj.BillingEmail)) throw pub(400, "L'e-mail de facturation n'est pas valide.");
+    // Mise à jour complète (PUT) à partir de la fiche relue, sans renvoyer les champs masqués par Nexudus.
+    const { AccessPincode, Password, ...fiche } = c;
+    await nx(env, "PUT", "/spaces/coworkers", { ...fiche, ...maj });
+    return { compte: profil({ ...c, ...maj }) };
+  }
+  if (d.action === "motdepasse") {
+    if (id.demo) throw pub(400, "Le compte de démonstration n'a pas de mot de passe. Connectez-vous avec votre propre compte pour essayer.");
+    const c = await lire(env, `/spaces/coworkers/${id.client}`);
+    const r = await fetch("https://spaces.nexudus.com/api/sys/users/startPasswordReset", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ email: c.Email, businessId: CFG.business }) });
+    if (!r.ok) { console.error("reset", r.status, (await r.text()).slice(0, 200)); throw pub(502, "Nexudus n'a pas pu envoyer l'e-mail. Réessayez dans un instant."); }
+    return { email: c.Email };
+  }
+  if (d.action === "ticket") {
+    const dep = AIDE.find(x => x.id === Number(d.departement));
+    const sujet = String(d.sujet || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 120);
+    const message = String(d.message || "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(0, 2000);
+    if (!dep || sujet.length < 3 || message.length < 5) throw pub(400, "Choisissez un sujet et décrivez votre demande.");
+    const r = await nx(env, "POST", "/support/helpdeskmessages", { BusinessId: CFG.business, CoworkerId: id.client, HelpDeskDepartmentId: dep.id, Subject: sujet, MessageText: message, Priority: 2 });
+    return { id: r.Value && r.Value.Id };
+  }
+  if (d.action === "repondre") {
+    const t = await lire(env, `/support/helpdeskmessages/${Number(d.ticket)}`);
+    if (Number(t.CoworkerId) !== id.client) throw pub(403, "Ce ticket n'est pas le vôtre.");
+    const message = String(d.message || "").trim().slice(0, 2000);
+    if (message.length < 2) throw pub(400, "Écrivez votre réponse.");
+    await nx(env, "POST", "/support/helpdeskcomments", { HelpDeskMessageId: t.Id, CoworkerId: id.client, MessageText: message, Internal: false });
+    return {  };
+  }
+  throw pub(400, "Action inconnue.");
 }
 
 export async function onRequestPost({ request, env }) {
@@ -195,71 +419,10 @@ export async function onRequestPost({ request, env }) {
   const id = await qui(request, env);
   if (!id) return json(401, { ok: false, connexion: true, erreur: "Connectez-vous pour continuer." });
   try {
-    if (d.action === "ouvrir") {
-      const maintenant = new Date();
-      await nx(env, "POST", "/spaces/checkins", { CoworkerId: id.client, BusinessId: CFG.business, FromTime: isoZ(maintenant), ToTime: isoZ(new Date(maintenant.getTime() + 15 * 60e3)) });
-      return json(200, { ok: true, quand: isoZ(maintenant) });
-    }
-    if (d.action === "venue") return json(200, { ok: true, ...(await venue(env, id, d)) });
-    if (d.action === "demande") {
-      const e = await etat(env, id);
-      if (d.sujet === "agrandir" && e.plusGrand) {
-        await carteCrm(env, id, `Agrandir : box ${e.box.nom} → ${e.plusGrand.nom}`, [`Demande faite depuis l'espace client.`, `Box actuel ${e.box.nom} (${e.box.formule}). Box proposé : ${e.plusGrand.nom}, ${e.plusGrand.prix} € par mois (+ ${e.plusGrand.ecart} €).`, `Déménagement des affaires par l'équipe à planifier.`].join("\n"));
-        return json(200, { ok: true });
-      }
-      if (d.sujet === "assurance") {
-        const cible = e.assurances.find(a => a.id === Number(d.assurance)) || e.assurances[e.assurances.length - 1];
-        await carteCrm(env, id, `Assurance : passer à ${cible.nom}`, [`Demande faite depuis l'espace client.`, `Assurance actuelle : ${e.assurance ? e.assurance.nom : "aucune"}.`, `Souhaitée : ${cible.nom}, ${cible.prix} € par mois. À ajouter au contrat ${e.contrat.id}.`].join("\n"));
-        return json(200, { ok: true });
-      }
-      return err(400, "Demande inconnue.");
-    }
-    if (d.action === "preavis") {
-      const ct = await lire(env, `/billing/coworkercontracts/${id.contrat}`);
-      const fin = new Date(Date.now() + (ct.CancellationLimitDays ?? 15) * 864e5);
-      const finJour = isoZ(new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth(), fin.getUTCDate())));
-      await carteCrm(env, id, `Préavis : box ${String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0]}`, `Préavis donné depuis l'espace client. Fin souhaitée le ${finJour.slice(0, 10).split("-").reverse().join("/")}.${id.demo ? "\n(Client de démonstration : contrat laissé tel quel.)" : ""}`);
-      if (!id.demo) await nx(env, "PUT", "/billing/coworkercontracts", { ...ct, CancellationDate: finJour });
-      return json(200, { ok: true, fin: finJour, applique: !id.demo });
-    }
-    if (d.action === "compte") {
-      const c = await lire(env, `/spaces/coworkers/${id.client}`);
-      const maj = {};
-      for (const [k, [n, max]] of Object.entries(CHAMPS)) if (k in (d.champs || {})) maj[n] = String(d.champs[k] ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) || null;
-      for (const [k, n] of Object.entries(PREFS)) if (k in (d.champs || {})) maj[n] = !!d.champs[k];
-      if ("FullName" in maj && (!maj.FullName || maj.FullName.length < 2)) return err(400, "Indiquez votre nom.");
-      if (maj.BillingEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(maj.BillingEmail)) return err(400, "L'e-mail de facturation n'est pas valide.");
-      // Mise à jour complète (PUT) à partir de la fiche relue, sans renvoyer les champs masqués par Nexudus.
-      const { AccessPincode, Password, ...fiche } = c;
-      await nx(env, "PUT", "/spaces/coworkers", { ...fiche, ...maj });
-      return json(200, { ok: true, compte: profil({ ...c, ...maj }) });
-    }
-    if (d.action === "motdepasse") {
-      if (id.demo) return err(400, "Le compte de démonstration n'a pas de mot de passe. Connectez-vous avec votre propre compte pour essayer.");
-      const c = await lire(env, `/spaces/coworkers/${id.client}`);
-      const r = await fetch("https://spaces.nexudus.com/api/sys/users/startPasswordReset", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ email: c.Email, businessId: CFG.business }) });
-      if (!r.ok) { console.error("reset", r.status, (await r.text()).slice(0, 200)); return err(502, "Nexudus n'a pas pu envoyer l'e-mail. Réessayez dans un instant."); }
-      return json(200, { ok: true, email: c.Email });
-    }
-    if (d.action === "ticket") {
-      const dep = AIDE.find(x => x.id === Number(d.departement));
-      const sujet = String(d.sujet || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 120);
-      const message = String(d.message || "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(0, 2000);
-      if (!dep || sujet.length < 3 || message.length < 5) return err(400, "Choisissez un sujet et décrivez votre demande.");
-      const r = await nx(env, "POST", "/support/helpdeskmessages", { BusinessId: CFG.business, CoworkerId: id.client, HelpDeskDepartmentId: dep.id, Subject: sujet, MessageText: message, Priority: 2 });
-      return json(200, { ok: true, id: r.Value && r.Value.Id });
-    }
-    if (d.action === "repondre") {
-      const t = await lire(env, `/support/helpdeskmessages/${Number(d.ticket)}`);
-      if (Number(t.CoworkerId) !== id.client) return err(403, "Ce ticket n'est pas le vôtre.");
-      const message = String(d.message || "").trim().slice(0, 2000);
-      if (message.length < 2) return err(400, "Écrivez votre réponse.");
-      await nx(env, "POST", "/support/helpdeskcomments", { HelpDeskMessageId: t.Id, CoworkerId: id.client, MessageText: message, Internal: false });
-      return json(200, { ok: true });
-    }
-    return err(400, "Action inconnue.");
+    if (d.action === "atlas") return json(200, { ok: true, ...(await atlas(env, id, d, request)) });
+    return json(200, { ok: true, ...(await agir(env, id, d)) });
   } catch (e) {
     console.error("espace", d.action, e.message);
-    return err(e.public ? 400 : 502, e.public ? e.message : "Nexudus n'a pas pu enregistrer l'action. Réessayez dans un instant.");
+    return err(e.public ? e.statut || 400 : 502, e.public ? e.message : "Nexudus n'a pas pu enregistrer l'action. Réessayez dans un instant.");
   }
 }

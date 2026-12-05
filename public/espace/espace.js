@@ -11,12 +11,14 @@ let E = null, aideCharge = false, dep = null, FAQ = [], compteCharge = false, DE
 
 // ---------- Navigation ----------
 const pages = ["box", "venue", "contrat", "aide", "compte"];
+let histT = 0;
 function montrer() {
   const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : "box";
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
   document.querySelectorAll(".nv[data-p]").forEach(a => a.classList.toggle("on", a.dataset.p === p));
   if (p === "aide" && !aideCharge) chargerAide();
   if (p === "compte" && !compteCharge) chargerCompte();
+  if (p === "contrat") chargerHistorique();
 }
 addEventListener("hashchange", () => { montrer(); scrollTo(0, 0); }); montrer();
 document.querySelector('[data-vers="factures"]').addEventListener("click", () => setTimeout(() => $("#factures").scrollIntoView({ behavior: "smooth" }), 50));
@@ -67,6 +69,7 @@ function remplir(e) {
     T("plus-texte", `Le box ${e.plusGrand.nom} (${e.plusGrand.taille} m², ${e.plusGrand.etage == e.box.etage ? "même étage" : "étage " + e.plusGrand.etage}) est libre en ce moment, à ${eur(e.plusGrand.prix)} par mois, soit ${eur(e.plusGrand.ecart)} de plus. Nous y déplaçons vos affaires.`);
     T("plus-bouton", `Demander le box ${e.plusGrand.nom}`);
   } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
+  $("#doc-assurance").hidden = !e.assurance;
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
   $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span></span><span style="display:flex;gap:10px;align-items:center"><b style="font-weight:600">${eur(f.total)}</b><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : "À payer"}</span></span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
@@ -224,6 +227,44 @@ function rendreFaq() {
     : `<p class="mute" style="margin:6px 0 0">Pas de réponse toute faite. Envoyez-nous une demande, l'équipe vous répond.</p>`;
 }
 $("#faq-q").addEventListener("input", rendreFaq);
+// ---------- Historique ----------
+const COUL = { contrat: "#7FE0B4", fin: "#FF8A7A", assurance: "#9EC9FF", facture: "#FFB061", achat: "#F28C28", reservation: "#C9A7FF", passage: "#3EE09A", demande: "#FFE08A" };
+async function chargerHistorique() {
+  if (Date.now() - histT < 30e3) return; histT = Date.now();
+  try {
+    const r = await fetch("/api/espace?historique"); const d = await r.json();
+    if (!d.ok) throw new Error(d.erreur);
+    $("#historique").innerHTML = d.evenements.length ? d.evenements.map(e => `<li style="--c:${COUL[e.type] || "#fff"}"><b>${sur(e.titre)}</b><span class="mute">${sur(e.detail || "")}</span><br><small>${quandCourt(e.date)}</small></li>`).join("") : "<li>Rien pour l'instant.</li>";
+  } catch (er) { $("#historique").innerHTML = `<li>${sur(er.message || "Historique indisponible.")}</li>`; histT = 0; }
+}
+
+// ---------- Atlas (connaît le compte, agit dans Nexudus) ----------
+const HIST = [];
+function bulle(texte, moi, attente) { const d = document.createElement("div"); d.className = "m" + (moi ? " moi" : "") + (attente ? " attente" : ""); d.textContent = texte; $("#atlas-fil").appendChild(d); $("#atlas-fil").scrollTop = 1e6; return d; }
+function ouvrirAtlas() {
+  $("#atlas").hidden = false; $("#atlas-fab").hidden = true; $("#atlas-fab").setAttribute("aria-expanded", "true");
+  if (!HIST.length && !$("#atlas-fil").children.length) bulle(`Bonjour${E && E.client.prenom ? " " + E.client.prenom : ""}. Je connais votre box et votre contrat : je peux ouvrir votre box, préparer votre venue, ouvrir une demande ou répondre à vos questions.`);
+  setTimeout(() => $("#atlas-in").focus(), 50);
+}
+function fermerAtlas() { $("#atlas").hidden = true; $("#atlas-fab").hidden = false; $("#atlas-fab").setAttribute("aria-expanded", "false"); }
+document.addEventListener("click", e => { if (e.target.closest("[data-ouvrir-atlas]")) { e.preventDefault(); ouvrirAtlas(); } });
+$("#atlas-x").addEventListener("click", fermerAtlas);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#atlas").hidden) fermerAtlas(); });
+async function envoyerAtlas(texte) {
+  if (!texte.trim()) return;
+  $("#atlas-sugg").hidden = true; bulle(texte, true); HIST.push({ role: "user", content: texte });
+  const att = bulle("Atlas regarde votre compte…", false, true); $("#atlas-in").disabled = true;
+  try {
+    const d = await api({ action: "atlas", historique: HIST });
+    att.remove(); bulle(d.texte || "C'est fait."); HIST.push({ role: "assistant", content: d.texte || "C'est fait." });
+    if ((d.rafraichir || []).length) { charger(); histT = 0; aideCharge = false; compteCharge = false; const p = location.hash.slice(1); if (p === "aide") chargerAide(); if (p === "compte") chargerCompte(); if (p === "contrat") chargerHistorique(); }
+  } catch (er) { att.remove(); bulle(er.message || "Atlas ne répond pas pour le moment."); }
+  $("#atlas-in").disabled = false; $("#atlas-in").focus();
+}
+$("#atlas-f").addEventListener("submit", e => { e.preventDefault(); const v = $("#atlas-in").value; $("#atlas-in").value = ""; envoyerAtlas(v); });
+$("#atlas-sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) envoyerAtlas(b.textContent); });
+if (location.hash === "#atlas") { history.replaceState(null, "", "#box"); setTimeout(ouvrirAtlas, 600); }
+
 // ---------- Mon compte (fiche client Nexudus) ----------
 function remplirCompte(c) {
   document.querySelectorAll("#compte [data-c]").forEach(i => { if (i.type === "checkbox") i.checked = !!c[i.dataset.c]; else i.value = c[i.dataset.c] || ""; });
