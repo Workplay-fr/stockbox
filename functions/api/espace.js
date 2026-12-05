@@ -22,6 +22,7 @@ const CRENEAUX = [[8, 10], [10, 12], [14, 16], [18, 20]];          // heure de P
 // Cloudflare remplace les réponses 502 par sa propre page d'erreur : les erreurs serveur partent en 200 avec ok:false.
 const err = (s, m, detail) => json(s >= 500 ? 200 : s, { ok: false, erreur: m, statut: s, ...(detail ? { detail: String(detail).slice(0, 300) } : {}) });
 const z = s => (s && !/Z$/.test(s) ? s + "Z" : s);
+const fin4 = v => (String(v || "").match(/(\d{4})\D*$/) || [])[1] || null;   // 4 derniers chiffres seulement
 
 // Heure de Paris → UTC (décembre : UTC+1, été : UTC+2), calculée sans bibliothèque.
 function parisVersUtc(jour, heure) {
@@ -139,7 +140,7 @@ const CHAMPS = {   // champ de l'espace → champ Nexudus, longueur maxi
 };
 const PREFS = { avisFacture: "NotifyOnNewInvoice", avisPaiement: "NotifyOnNewPayment", avisEchec: "NotifyOnFailedPayment" };
 function profil(c) {
-  const p = { email: c.Email, depuis: z(c.RegistrationDate || c.CreatedOn), reference: c.Id, paiement: c.CardNumber ? `Carte ${c.CardNumber}` : c.EnableGoCardlessPayments ? "Prélèvement SEPA" : null };
+  const p = { email: c.Email, depuis: z(c.RegistrationDate || c.CreatedOn), reference: c.Id, paiement: c.CardNumber ? `Carte •••• ${fin4(c.CardNumber) || ""}`.trim() : c.EnableGoCardlessPayments ? "Prélèvement SEPA" : null };
   for (const [k, [n]] of Object.entries(CHAMPS)) p[k] = c[n] || "";
   for (const [k, n] of Object.entries(PREFS)) p[k] = !!c[n];
   return p;
@@ -233,7 +234,6 @@ async function fichier(env, id, fid) {
 
 // ---------- Moyen de paiement : type et 4 derniers chiffres seulement, lus dans Nexudus ----------
 const FOURNISSEURS = { 2: "Carte bancaire", 11: "Compte bancaire (ACH)", 12: "Prélèvement SEPA", 13: "Prélèvement Bacs" };
-const fin4 = v => (String(v || "").match(/(\d{4})\D*$/) || [])[1] || null;
 async function moyenPaiement(env, id) {
   const l = await liste(env, "/billing/coworkerpaymentmethods", `CoworkerPaymentMethod_Coworker=${id.client}`, 1).catch(() => []);
   const m = l.filter(x => Number(x.CoworkerId) === id.client && Number(x.BusinessId) === CFG.business).sort((a, b) => String(b.UpdatedOn).localeCompare(String(a.UpdatedOn)))[0];
