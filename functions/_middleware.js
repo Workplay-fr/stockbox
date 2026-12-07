@@ -97,18 +97,62 @@ button:hover{filter:brightness(1.06);transform:translateY(-1px)}
 .autre{display:flex;align-items:center;gap:12px;margin-top:16px;padding:8px 12px 8px 8px;border-radius:16px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8);font-size:13px;text-decoration:none;transition:background .2s}
 .autre:hover{background:rgba(255,255,255,.16);color:#fff}.autre img{width:56px;height:38px;object-fit:cover;border-radius:10px;flex:none}.autre b{color:#fff;font-weight:600}.autre i{margin-left:auto;font-style:normal;color:var(--tg)}
 @keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-</style></head><body><main><form class="carte" method="post" action="/connexion" id="f">
+.m-hero,.m-lib,.champ .ct{display:none}
+/* ===== Téléphone : photo et accroche en haut, formulaire dans une feuille blanche ===== */
+@media (max-width:640px){
+  body{background-position:58% top;background-size:auto 64svh;background-color:#F4F5F1;background-attachment:scroll}
+  body::before{position:absolute;height:64svh;inset:0 0 auto;background:linear-gradient(180deg,rgba(6,24,19,.55),rgba(6,24,19,.12) 40%,rgba(6,24,19,.72))}
+  main{display:block;padding:0;min-height:0}
+  .m-hero{display:flex;flex-direction:column;position:relative;min-height:56svh;padding:calc(18px + env(safe-area-inset-top)) 22px 52px}
+  .m-top{display:flex;align-items:center;justify-content:space-between}
+  .m-hero .logo{font-size:23px}
+  .m-langue{display:flex;padding:3px;border-radius:12px;background:rgba(10,30,24,.5);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .m-langue a{min-width:46px;height:38px;display:grid;place-items:center;border-radius:9px;color:#fff;text-decoration:none;font:600 14px/1 var(--f);letter-spacing:.04em}
+  .m-langue a[aria-current]{background:#fff;color:#0B2A21}
+  .m-accroche{margin-top:auto}
+  .m-accroche h2{font:700 40px/1.02 var(--t);letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
+  .m-accroche p{margin:0;font-size:17px;line-height:1.45;color:rgba(255,255,255,.88);max-width:30ch}
+  .carte{width:100%;margin-top:-26px;border-radius:28px 28px 0 0;padding:14px 22px calc(28px + env(safe-area-inset-bottom));background:#fff;color:#13241E;border:0;box-shadow:0 -12px 40px rgba(0,0,0,.18);backdrop-filter:none;-webkit-backdrop-filter:none;animation:feuille .7s cubic-bezier(.22,1,.36,1) both}
+  .carte::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#DADDD7;margin:0 auto 18px}
+  .carte>.logo,.carte>.langue{display:none}
+  h1{font-size:32px;margin:0 0 8px;color:#0B2A21}
+  .carte>p{color:#56645E;font-size:16px;margin-bottom:20px}
+  .m-lib{display:block;font-size:13.5px;color:#56645E;margin:0 0 6px 4px}
+  .champ{flex-direction:column;gap:12px;padding:0;background:none;border-radius:0}
+  .champ input{flex:none;width:100%;height:56px;padding:0 18px;border-radius:16px;background:#F4F5F1;border:1.5px solid #DADDD7;font-size:17px;transition:border-color .15s,background .15s}
+  .champ input:focus{border-color:var(--em);background:#fff}
+  .champ button{height:56px;border-radius:16px;font-size:17px;box-shadow:0 10px 24px -12px rgba(242,140,40,.9)}
+  button:hover{transform:none}
+  .champ .lg{display:none}.champ .ct{display:inline}
+  .err{color:#B4471A;min-height:0;margin:8px 4px 0}
+  .err:empty{display:none}
+  .ts{margin-top:8px}
+  .rgpd{color:#6B7872;font-size:13px;line-height:1.5;margin-top:6px}
+  .equipe{color:#56645E;font-size:14px;padding:10px 0;margin-top:4px}
+  .equipe:hover{color:#0B2A21}
+  .mdp.on{display:flex}
+  .note{border-top-color:#E6E8E3;color:#56645E;font-size:14px}
+  .note b{color:#13241E}.note a{color:var(--em);font-weight:600}
+  .autre{background:#F4F5F1;color:#56645E;min-height:56px}
+  .autre:hover{background:#ECEEE9;color:#13241E}.autre b{color:#13241E}.autre i{color:var(--em)}
+}
+@keyframes feuille{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.carte{animation:none}}
+</style></head><body><main>
+<header class="m-hero"><div class="m-top"><div class="logo">${LOGO}StockBox</div><nav class="m-langue" aria-label="${T("Langue", "Language")}"><a href="${en ? "/" : sur(suite)}" lang="fr" ${en ? "" : 'aria-current="true"'}>FR</a><a href="${en ? sur(suite) : "/en/"}" lang="en" ${en ? 'aria-current="true"' : ""}>EN</a></nav></div>
+<div class="m-accroche"><h2>${T("Le stockage, digital et autonome.", "Storage, digital and self-service.")}</h2><p>${T("Votre box réservé en deux minutes, accessible 7 j/7 avec votre code.", "Book your unit in two minutes, open 7 days a week with your code.")}</p></div></header>
+<form class="carte" method="post" action="/connexion" id="f">
 <nav class="langue" aria-label="${T("Langue", "Language")}"><a href="${en ? "/" : sur(suite)}" lang="fr" ${en ? "" : 'aria-current="true"'}>FR</a><a href="${en ? sur(suite) : "/en/"}" lang="en" ${en ? 'aria-current="true"' : ""}>EN</a></nav>
 <div class="logo">${LOGO}StockBox</div>
 <h1>${T("Accès à la démo", "Demo access")}</h1><p>${T("Indiquez votre e-mail professionnel pour visiter le site et voir la vidéo côté exploitant.", "Enter your work email to visit the site and watch the operator-side video.")}</p>
-<div class="champ"><input name="email" type="email" value="${sur(email)}" placeholder="${T("nom@entreprise.fr", "name@company.com")}" autocomplete="email" inputmode="email" aria-label="E-mail" ${equipe ? "" : "required autofocus"}><button type="submit">${T("Entrer", "Enter")}</button></div>
+<label class="m-lib" for="email-acces">E-mail</label><div class="champ"><input id="email-acces" name="email" type="email" value="${sur(email)}" placeholder="${T("nom@entreprise.fr", "name@company.com")}" autocomplete="email" inputmode="email" aria-label="E-mail" ${equipe ? "" : "required autofocus"}><button type="submit"><span class="lg">${T("Entrer", "Enter")}</span><span class="ct">${T("Entrer dans StockBox", "Enter StockBox")}</span></button></div>
 <div class="ts cf-turnstile" data-sitekey="${TURNSTILE_SITEKEY}" data-theme="dark" data-appearance="interaction-only" data-size="flexible"></div>
 <input type="hidden" name="suite" value="${sur(suite)}"><p class="err" role="alert">${sur(erreur)}</p>
 <p class="rgpd">${T("Votre e-mail sert uniquement à vous donner accès à la démonstration et à vous recontacter à ce sujet. Vous recevrez un e-mail avec les liens des deux démonstrateurs.", "Your email is only used to give you access to the demo and to contact you about it. You will receive an email with links to both demos.")}</p>
 <button class="equipe" type="button" id="eq">${T("Accès équipe : mot de passe", "Team access: password")}</button>
 <div class="champ mdp ${equipe ? "on" : ""}" id="mdp"><input name="mot_de_passe" type="password" placeholder="${T("Mot de passe", "Password")}" autocomplete="current-password" aria-label="${T("Mot de passe", "Password")}"><button type="submit">OK</button></div>
 <div class="note"><b>${T("Un lieu imaginaire.", "An imaginary place.")}</b> ${T("StockBox est un centre de self-stockage fictif. Disponibilités, réservations et contrats fonctionnent avec", "StockBox is a fictional self-storage centre. Availability, bookings and contracts run on")} <b>Nexudus</b>${T(", la plateforme de gestion utilisée par plus de 4 000 espaces dans 90 pays.", ", the management platform used by more than 4,000 spaces in 90 countries.")} <a href="https://nexudus.com" target="_blank" rel="noopener">${T("Découvrir Nexudus", "Discover Nexudus")}</a></div>
-<a class="autre" href="https://bdl.workplay.fr/${en ? "en/" : ""}" target="_blank" rel="noopener"><img src="https://bdl.workplay.fr/img/entree.webp" alt="" width="64" height="44"><span>${T("Voir aussi", "See also")} <b>${T("Bureau des Légendes, la démo coworking", "Bureau des Légendes, the coworking demo")}</b></span><i aria-hidden="true">→</i></a>
+<a class="autre" href="https://bdl.workplay.fr/${en ? "en/" : ""}" target="_blank" rel="noopener"><img src="https://bdl.workplay.fr/img/entree.webp" alt="" width="64" height="44" onerror="this.remove()"><span>${T("Voir aussi", "See also")} <b>${T("Bureau des Légendes, la démo coworking", "Bureau des Légendes, the coworking demo")}</b></span><i aria-hidden="true">→</i></a>
 </form></main>
 <script>document.getElementById("eq").addEventListener("click",()=>{const m=document.getElementById("mdp");m.classList.toggle("on");if(m.classList.contains("on")){document.querySelector("[name=email]").removeAttribute("required");m.querySelector("input").focus()}})</script>
 </body></html>`;
