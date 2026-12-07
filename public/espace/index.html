@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207100754">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207101309">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -173,8 +173,12 @@
     <section class="page" id="p-aide" aria-labelledby="t-aide">
       <div class="tete"><div><div class="kick">Demandes non urgentes : réponse sous 24 h ouvrées</div><h1 id="t-aide">Aide.</h1><p class="chapo">Votre demande arrive dans le helpdesk Nexudus de l'équipe StockBox. Vous suivez la réponse ici.</p></div><span class="direct"><i></i>Helpdesk Nexudus</span></div>
       <div class="urgence gl"><span class="urg-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span><span>Une urgence (effraction, fuite, personne bloquée) ? Appelez le <a href="tel:+33184800000">01 84 80 00 00</a>, 24h/24.</span></div>
-      <div class="rang" style="align-items:flex-start">
-        <form class="gl" id="ticket" style="flex:1 1 400px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0" novalidate>
+      <div class="rang aide-haut" style="align-items:flex-start">
+        <div style="flex:1.4 1 460px;display:flex;flex-direction:column;gap:14px;min-width:0">
+          <h2 style="padding-left:4px">Mes demandes</h2>
+          <div id="tickets"><div class="gl" style="padding:20px"><span class="squelette">Chargement des demandes</span></div></div>
+        </div>
+        <form class="gl" id="ticket" style="flex:1 1 360px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0" novalidate>
           <h2>Nouvelle demande</h2>
           <div><div class="mute" style="font-size:13.5px;margin-bottom:8px">C'est à propos de…</div><div class="chips" id="departements" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div></div>
           <div class="champ"><label for="t-sujet">Sujet</label><input id="t-sujet" maxlength="120" placeholder="Ex. la porte de mon box force"></div>
@@ -182,15 +186,18 @@
           <button class="btn btn-tg" type="submit" id="t-envoyer">Envoyer ma demande</button>
           <div id="ticket-retour" aria-live="polite"></div>
         </form>
-        <div style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px;min-width:0">
+      </div>
+      <div class="rang aide-bas" style="align-items:flex-start">
+        <div style="flex:1.4 1 460px;display:flex;flex-direction:column;gap:14px;min-width:0">
           <div class="gl" style="padding:20px 22px;display:flex;flex-direction:column;gap:10px">
             <div class="fl"><h2>Questions fréquentes</h2><span class="tag">FAQ Nexudus</span></div>
             <input id="faq-q" class="faq-q" type="search" placeholder="Rechercher : horaires, assurance, préavis…" aria-label="Rechercher dans la FAQ">
             <div id="faq"><span class="squelette">Chargement de la FAQ</span></div>
           </div>
-          <h2 style="padding-left:4px">Mes demandes</h2>
-          <div id="tickets"><div class="gl" style="padding:20px"><span class="squelette">Chargement des demandes</span></div></div>
+        </div>
+        <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:14px;min-width:0">
           <a class="gl" href="#atlas" data-ouvrir-atlas style="padding:18px 20px;text-decoration:none;display:flex;justify-content:space-between;align-items:center;gap:12px"><span><b style="font-family:var(--t);font-weight:600;font-size:17px">Une question rapide ?</b><span class="mute" style="display:block;font-size:13.5px">Atlas connaît votre compte et peut agir pour vous, jour et nuit.</span></span><span class="tag">Atlas</span></a>
+
         </div>
       </div>
     </section>
@@ -283,6 +290,6 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207100754"></script>
+<script type="module" src="/espace/espace.js?v=20261207101309"></script>
 </body>
 </html>
