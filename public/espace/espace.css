@@ -342,3 +342,8 @@ body.bloque{overflow:hidden}
 .preavis-l{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:4px}
 .preavis-l .pv-fait{color:var(--tg2);font-weight:600;font-size:14px}
 .btn[hidden]{display:none}
+/* Aide : urgences */
+.urgence{display:flex;align-items:center;gap:14px;padding:14px 18px;font-size:15px;border-color:rgba(255,138,122,.4);background:linear-gradient(160deg,rgba(255,138,122,.14),rgba(255,138,122,.04)),rgba(6,34,27,.8)}
+.urgence a{color:#fff;font-weight:700;white-space:nowrap}
+.urg-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,138,122,.2);flex:none}
+.urg-ico svg{width:18px;height:18px;fill:none;stroke:#FFB4A8;stroke-width:1.8;stroke-linejoin:round}
