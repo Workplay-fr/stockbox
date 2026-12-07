@@ -87,13 +87,16 @@ function remplir(e) {
   T("box-detail", `${t} · ${e.box.etageNom || ""}`);
   T("plan-titre", `${e.box.etageNom}, box ${e.box.nom}`);
   T("mini-box", `Box ${e.box.nom} · ${t}`);
-  T("mini-loyer", `${eur(e.contrat.loyer)} par mois`);
-  T("pm-box", `Box ${e.box.nom} · ${t} · ${eur(e.contrat.loyer)} par mois`);
+  // Total réellement facturé chaque mois (Nexudus : loyer + produits du contrat), avec son détail.
+  const mensuel = e.contrat.prix || e.contrat.loyer;
+  const detail = e.assurance ? `${eur(e.contrat.loyer)} de loyer + ${eur(e.assurance.prix)} d'assurance` : `${eur(e.contrat.loyer)} de loyer`;
+  T("mini-loyer", `${eur(mensuel)} par mois`); $("[data-t=mini-loyer]").title = detail;
+  T("pm-box", `Box ${e.box.nom} · ${t} · ${eur(mensuel)} par mois`); $("[data-t=pm-box]").title = detail;
   T("maj", "à " + heure(e.maj));
   T("assurance-pill", e.assurance ? `Assuré · ${e.assurance.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "")}` : "Sans assurance StockBox");
   T("passage", e.dernierPassage ? quandDit(e.dernierPassage) : "Aucun pour l'instant");
   T("passage-detail", e.dernierPassage ? "Enregistré dans Nexudus" : "Ouvrez votre box pour en créer un");
-  T("echeance", e.contrat.prochaineEcheance ? `${eur(e.contrat.prix || e.contrat.loyer)} · ${jour(e.contrat.prochaineEcheance)}` : eur(e.contrat.loyer));
+  T("echeance", e.contrat.prochaineEcheance ? `${eur(mensuel)} · ${jour(e.contrat.prochaineEcheance)}` : eur(mensuel));
   T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : e.moyen ? "Prélèvement automatique" : "Aucun moyen de paiement");
   // Factures à régler : une seule source, Nexudus (montant dû de chaque facture).
   const dues = e.factures.filter(f => !f.payee && f.du > 0), du = dues.reduce((a, f) => a + f.du, 0);
@@ -104,8 +107,8 @@ function remplir(e) {
   T("initiale", (e.client.prenom || "·").slice(0, 1).toUpperCase());
   T("pm-nom", e.client.nom || "Mon profil"); T("pm-email", e.demo ? "Compte de démonstration" : (e.client.email || ""));
   T("c-box", `${e.box.nom} · ${t} · ${e.box.etageNom || ""}`);
-  T("c-loyer", `${eur(e.contrat.loyer)} par mois${e.assurance ? `, plus ${eur(e.assurance.prix)} d'assurance` : ""}`);
-  T("c-echeance", e.contrat.prochaineEcheance ? `${jour(e.contrat.prochaineEcheance)} · ${eur(e.contrat.prix || e.contrat.loyer)}` : "—");
+  T("c-loyer", `${eur(mensuel)} par mois`); T("c-loyer-d", detail);
+  T("c-echeance", e.contrat.prochaineEcheance ? `${jour(e.contrat.prochaineEcheance)} · ${eur(mensuel)}` : "—");
   T("assurance-pill2", e.assurance ? e.assurance.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ") : "Non souscrite");
   if ($("#bloc-attestation")) $("#bloc-attestation").hidden = !e.assurance;
   PASSAGES = e.passages || (e.dernierPassage ? [e.dernierPassage] : []); rendrePassages();
