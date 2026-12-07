@@ -335,3 +335,7 @@ body.bloque{overflow:hidden}
 .acces-ligne b{font:600 20px/1.2 var(--t)}
 .code-v{letter-spacing:.12em;font-weight:700}
 .acces-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 13px/1 var(--t);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);margin-top:2px}
+/* Venues : 7 jours sur une ligne (défilement horizontal si l'écran est étroit), 8 créneaux */
+#jours{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(66px,1fr);overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+#jours .chip{scroll-snap-align:start}
+.chip:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}

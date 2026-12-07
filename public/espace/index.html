@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207091731">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207091828">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -82,13 +82,13 @@
 
     <!-- VENUES -->
     <section class="page" id="p-venues" aria-labelledby="t-venue">
-      <div class="tete"><div><div class="kick" data-t="venue-kick">Saint-Ouen</div><h1 id="t-venue">Préparer ma venue.</h1><p class="chapo">Ce que vous commandez est déposé devant votre box avant votre arrivée, et facturé avec votre prochaine échéance.</p></div></div>
+      <div class="tete"><div><div class="kick" data-t="venue-kick">Saint-Ouen</div><h1 id="t-venue">Préparer ma venue.</h1><p class="chapo">Vous venez quand vous voulez, de 6h à 22h. Réservez un créneau seulement si vous voulez trouver du matériel prêt devant votre box.</p></div></div>
       <div class="rang" style="align-items:flex-start">
         <div style="flex:999 1 520px;display:flex;flex-direction:column;gap:20px;min-width:0">
           <div class="gl" style="padding:20px;display:flex;flex-direction:column;gap:12px">
-            <h2>Quand venez-vous ?</h2>
-            <div class="chips" id="jours"></div>
-            <div class="chips" id="creneaux"></div>
+            <h2>Quand passez-vous ?</h2>
+            <div class="chips defile" id="jours" role="group" aria-label="Jour"></div>
+            <div class="chips defile" id="creneaux" role="group" aria-label="Créneau"></div>
           </div>
           <div style="display:flex;flex-direction:column;gap:12px">
             <h2 style="padding-left:4px">Il vous faudra quelque chose ?</h2>
@@ -100,7 +100,7 @@
           <div class="mute" id="quand"></div>
           <div id="lignes" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px"></div>
           <div class="tot"><span>Total</span><b id="total"></b></div>
-          <button class="btn btn-tg" id="confirmer" type="button">Confirmer ma venue</button>
+          <button class="btn btn-tg" id="confirmer" type="button">Réserver ce matériel</button>
           <div id="venue-retour"></div>
           <div class="astuce" data-t="astuce">Vous déménagez ? Un box plus grand pendant un mois coûte souvent moins cher qu’un second voyage.</div>
         </aside>
@@ -266,6 +266,6 @@
   </div>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207091731"></script>
+<script type="module" src="/espace/espace.js?v=20261207091828"></script>
 </body>
 </html>

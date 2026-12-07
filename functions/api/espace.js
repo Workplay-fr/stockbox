@@ -18,7 +18,7 @@ const RESSOURCES = { chariot: 1415432892, quai: 1415426021 };
 export const VENUE = {                                              // produits créés pour « Préparer ma venue »
   cartons: 1415535312, ruban: 1415535211, bulle: 1415535212, van: 1415535213, aide: 1415535313,
 };
-const CRENEAUX = [[8, 10], [10, 12], [14, 16], [18, 20]];          // heure de Paris
+const CRENEAUX = [[6, 8], [8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20], [20, 22]];   // heure de Paris, horaires d'accès 6h-22h
 // Cloudflare remplace les réponses 502 par sa propre page d'erreur : les erreurs serveur partent en 200 avec ok:false.
 const err = (s, m, detail) => json(s >= 500 ? 200 : s, { ok: false, erreur: m, statut: s, ...(detail ? { detail: String(detail).slice(0, 300) } : {}) });
 const z = s => (s && !/Z$/.test(s) ? s + "Z" : s);
@@ -107,7 +107,8 @@ async function venue(env, id, d) {
   const cr = CRENEAUX[Number(d.creneau)];
   if (!jour || !cr) throw Object.assign(new Error("Choisissez un jour et un créneau."), { public: true });
   const debut = parisVersUtc(jour, cr[0]), fin = parisVersUtc(jour, cr[1]);
-  if (debut < new Date() || debut > new Date(Date.now() + 31 * 864e5)) throw Object.assign(new Error("Choisissez un créneau dans les 30 prochains jours."), { public: true });
+  if (fin <= new Date()) throw Object.assign(new Error("Ce créneau est déjà passé. Choisissez-en un autre."), { public: true });
+  if (debut > new Date(Date.now() + 31 * 864e5)) throw Object.assign(new Error("Choisissez un créneau dans les 30 prochains jours."), { public: true });
   const q = d.articles || {};
   const faits = [], ratés = [];
   const quand = `${jour.split("-").reverse().join("/")} ${cr[0]}h–${cr[1]}h`;
@@ -358,7 +359,7 @@ const OUTILS_CLIENT = [
   { name: "lire_historique", description: "Historique complet du client dans Nexudus : contrats, assurance, factures, achats, réservations, passages, demandes.", input_schema: { type: "object", properties: {} } },
   { name: "ouvrir_box", description: "Ouvre le box du client et enregistre le passage dans Nexudus. Seulement si le client le demande explicitement.", input_schema: { type: "object", properties: {} } },
   { name: "preparer_venue", description: "Réserve une venue : vend les produits (facturés) et réserve chariot et quai sur le créneau. Seulement après un oui explicite sur le récapitulatif et le total.", input_schema: { type: "object", properties: {
-    jour: { type: "string", description: "AAAA-MM-JJ, dans les 30 prochains jours, pas aujourd'hui" }, creneau: { type: "integer", enum: [0, 1, 2, 3], description: "0 = 8h-10h, 1 = 10h-12h, 2 = 14h-16h, 3 = 18h-20h" },
+    jour: { type: "string", description: "AAAA-MM-JJ, aujourd'hui ou dans les 30 prochains jours" }, creneau: { type: "integer", enum: [0, 1, 2, 3, 4, 5, 6, 7], description: "0 = 6h-8h, 1 = 8h-10h, 2 = 10h-12h, 3 = 12h-14h, 4 = 14h-16h, 5 = 16h-18h, 6 = 18h-20h, 7 = 20h-22h (heure de Paris), pas un créneau déjà passé" },
     articles: { type: "object", properties: { cartons: { type: "integer" }, ruban: { type: "integer" }, bulle: { type: "integer" }, van: { type: "integer" }, aide: { type: "integer" }, chariot: { type: "integer" }, quai: { type: "integer" } } } }, required: ["jour", "creneau", "articles"] } },
   { name: "demander_box_plus_grand", description: "Envoie à l'équipe (CRM Nexudus) la demande de passer au box plus grand libre. Après un oui explicite.", input_schema: { type: "object", properties: {} } },
   { name: "demander_assurance", description: "Envoie à l'équipe (CRM Nexudus) la demande de changer d'assurance. Après un oui explicite.", input_schema: { type: "object", properties: { assurance_id: { type: "integer" } }, required: ["assurance_id"] } },

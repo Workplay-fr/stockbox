@@ -144,8 +144,13 @@ $("#ouvrir").addEventListener("click", async ev => {
 });
 
 // ---------- Préparer ma venue ----------
-const J = Array.from({ length: 4 }, (_, i) => { const d = new Date(Date.now() + (i + 1) * 864e5); return { iso: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d), j: d.toLocaleDateString("fr-FR", { weekday: "short", timeZone: "Europe/Paris" }).replace(".", "").replace(/^./, c => c.toUpperCase()) + ".", n: Number(new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "Europe/Paris" }).format(d)) }; });
-const C = ["8h–10h", "10h–12h", "14h–16h", "18h–20h"];
+// Les 7 prochains jours, aujourd'hui compris, et les créneaux de 2 h qui couvrent l'accès 6h-22h (heure de Paris).
+const fmt = (o, d) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o }).format(d);
+const J = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() + i * 864e5); return { iso: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d), j: i === 0 ? "Auj." : fmt({ weekday: "short" }, d).replace(".", "").replace(/^./, c => c.toUpperCase()) + ".", n: Number(fmt({ day: "numeric" }, d)) }; });
+const CR = [[6, 8], [8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20], [20, 22]];
+const C = CR.map(([a, b]) => `${a}h–${b}h`);
+const heureParis = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+const passe = (jj, cc) => jj === 0 && CR[cc][1] <= heureParis();                 // créneau d'aujourd'hui déjà terminé
 const P = [
   { k: "cartons", n: "Cartons moyens", s: "2,50 € pièce", p: 2.5, q: 5 },
   { k: "ruban", n: "Ruban adhésif et marqueur", s: "4,90 €", p: 4.9, q: 1 },
@@ -155,10 +160,12 @@ const P = [
   { k: "van", n: "Utilitaire 12 m³", s: "39 € les 3 heures", p: 39, q: 0, un: 1 },
   { k: "aide", n: "Aide au chargement", s: "35 € l’heure, un agent vous aide", p: 35, q: 0 },
 ];
-let j = 0, c = 1;
+let j = 0, c = 0;
+function premierLibre() { if (passe(j, c)) { const i = CR.findIndex((_, k) => !passe(j, k)); if (i >= 0) c = i; else { j = 1; c = 0; } } }
+premierLibre();
 function rendre() {
   $("#jours").innerHTML = J.map((d, i) => `<button type="button" class="chip" aria-pressed="${i === j}" data-j="${i}"><span class="j">${d.j}</span><span class="d">${d.n}</span></button>`).join("");
-  $("#creneaux").innerHTML = C.map((t, i) => `<button type="button" class="chip" aria-pressed="${i === c}" data-c="${i}">${t}</button>`).join("");
+  $("#creneaux").innerHTML = C.map((t, i) => `<button type="button" class="chip" aria-pressed="${i === c}" data-c="${i}"${passe(j, i) ? ' disabled title="Créneau passé"' : ""}>${t}</button>`).join("");
   $("#produits").innerHTML = P.map((x, i) => `<div class="prod gl"><div style="flex:1"><b>${x.n}</b><div class="mute" style="font-size:13.5px;margin-top:3px">${x.s}</div></div><div class="act">${x.q
     ? `<span class="pas"><button type="button" aria-label="Retirer" data-m="${i}">−</button><span>${x.q}</span><button type="button" aria-label="Ajouter" data-a="${i}">+</button></span>`
     : `<button type="button" class="ajout" data-a="${i}">${x.un ? "Réserver" : "Ajouter"}</button>`}</div></div>`).join("");
@@ -170,7 +177,7 @@ function rendre() {
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#p-venues button"); if (!b || b.id === "confirmer") return;
-  if (b.dataset.j) j = +b.dataset.j;
+  if (b.dataset.j) { j = +b.dataset.j; premierLibre(); }
   else if (b.dataset.c) c = +b.dataset.c;
   else if (b.dataset.a) { const x = P[+b.dataset.a]; x.q = x.un ? 1 : x.q + 1; }
   else if (b.dataset.m) { const x = P[+b.dataset.m]; x.q = Math.max(0, x.q - 1); }
@@ -186,7 +193,7 @@ $("#confirmer").addEventListener("click", async ev => {
     $("#venue-retour").innerHTML = OK(`C'est noté pour ${J[j].j.toLowerCase()} ${J[j].n}, ${C[c]}. ${n} ligne${n > 1 ? "s" : ""} enregistrée${n > 1 ? "s" : ""} dans Nexudus${d.ratés.length ? `, ${d.ratés.length} refusée${d.ratés.length > 1 ? "s" : ""} (créneau déjà pris ?)` : ""}.`);
     T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(d.debut)} · ${heure(d.debut)}`); T("venue-detail", "Enregistrée dans Nexudus");
   } catch (er) { $("#venue-retour").innerHTML = KO(er.message); }
-  b.textContent = "Confirmer ma venue"; b.disabled = false;
+  b.textContent = "Réserver ce matériel"; b.disabled = false;
 });
 
 // ---------- Contrat ----------
