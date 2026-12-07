@@ -246,20 +246,33 @@ $("#conf-preavis").addEventListener("close", async () => {
   catch (er) { T("preavis", er.message); b.disabled = false; }
 });
 
-// ---------- Inventaire (gardé sur l'appareil : Nexudus n'a pas d'équivalent) ----------
-const CLE = "sb-inventaire";
-const lireInv = () => { try { return JSON.parse(localStorage.getItem(CLE)) || ["Vélo", "Cartons de livres", "Canapé"]; } catch { return ["Vélo", "Cartons de livres", "Canapé"]; } };
+// ---------- Inventaire du box : articles d'inventaire Nexudus rattachés au box ----------
+let INV = null;
+const echapH = v => String(v).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
 function inventaire() {
-  const l = lireInv();
-  $("#inventaire").innerHTML = l.map((o, i) => `<span title="Cliquer pour retirer" data-i="${i}" style="cursor:pointer">${o.replace(/[<>&]/g, "")}</span>`).join("");
+  const z = $("#inventaire");
+  if (INV === null) { z.innerHTML = `<span class="mute inv-vide">Chargement…</span>`; return; }
+  z.innerHTML = INV.length ? INV.map(o => `<button type="button" class="inv-o" data-o="${o.id}" title="Retirer ${echapH(o.nom)}" aria-label="Retirer ${echapH(o.nom)}">${echapH(o.nom)}<span aria-hidden="true">×</span></button>`).join("")
+    : `<span class="mute inv-vide">Notez ce que vous rangez : vous le retrouverez ici, et l'équipe aussi.</span>`;
 }
-$("#inv-form").addEventListener("submit", e => {
-  e.preventDefault(); const v = $("#inv-objet").value.trim(); if (!v) return;
-  const l = lireInv(); l.push(v.slice(0, 40)); try { localStorage.setItem(CLE, JSON.stringify(l.slice(-24))); } catch {}
-  $("#inv-objet").value = ""; inventaire();
+async function chargerInventaire() {
+  try { const r = await fetch("/api/espace?inventaire"); const d = await r.json(); if (!d.ok) throw new Error(d.erreur); INV = d.objets; inventaire(); }
+  catch (er) { $("#inventaire").innerHTML = `<span class="mute inv-vide">Inventaire indisponible : ${echapH(er.message || "Nexudus ne répond pas.")}</span>`; }
+}
+$("#inv-form").addEventListener("submit", async e => {
+  e.preventDefault(); const i = $("#inv-objet"), v = i.value.trim(); if (!v || INV === null) return;
+  const btn = $("#inv-form .ajout"); btn.disabled = true; i.disabled = true;
+  try { const d = await api({ action: "inventaire-ajout", nom: v }); INV.push(d.objet); i.value = ""; inventaire(); $("#inv-retour").innerHTML = ""; }
+  catch (er) { $("#inv-retour").innerHTML = KO(er.message); }
+  btn.disabled = false; i.disabled = false; i.focus();
 });
-$("#inventaire").addEventListener("click", e => { const s = e.target.closest("[data-i]"); if (!s) return; const l = lireInv(); l.splice(+s.dataset.i, 1); try { localStorage.setItem(CLE, JSON.stringify(l)); } catch {} inventaire(); });
-inventaire();
+$("#inventaire").addEventListener("click", async e => {
+  const s = e.target.closest("[data-o]"); if (!s) return;
+  s.disabled = true; s.classList.add("part");
+  try { await api({ action: "inventaire-retrait", objet: +s.dataset.o }); INV = INV.filter(o => String(o.id) !== s.dataset.o); inventaire(); $("#inv-retour").innerHTML = ""; }
+  catch (er) { s.disabled = false; s.classList.remove("part"); $("#inv-retour").innerHTML = KO(er.message); }
+});
+inventaire(); chargerInventaire();
 
 // Plan, une fois l'état connu.
 const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.box.etage, E.box.nom); } }, 200);

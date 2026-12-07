@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207095300">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207100342">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -74,9 +74,10 @@
         <a class="kpi gl" href="#venues"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8"/></svg></span><small data-t="venue-sur">Vous passez bientôt ?</small><b data-t="venue-titre">Préparer ma venue</b><small data-t="venue-detail">Cartons et chariot prêts devant votre box</small></a>
       </div>
       <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:12px">
-        <div class="fl"><h2>Ce qu'il y a dans mon box</h2><span class="tag">Visible seulement sur cet appareil</span></div>
+        <div class="fl"><h2>Ce qu'il y a dans mon box</h2><span class="tag">Partagé avec l'équipe</span></div>
         <div class="inv" id="inventaire"></div>
         <form class="inv-form" id="inv-form"><label class="sr" for="inv-objet">Objet</label><input id="inv-objet" maxlength="40" placeholder="Ajouter un objet, ex. vélo"><button class="ajout" type="submit">Ajouter</button></form>
+        <div id="inv-retour" aria-live="polite"></div>
       </div>
     </section>
 
@@ -276,6 +277,6 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207095300"></script>
+<script type="module" src="/espace/espace.js?v=20261207100342"></script>
 </body>
 </html>

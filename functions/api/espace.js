@@ -6,6 +6,7 @@
 //   POST { action: "demande" }  → carte dans le CRM (agrandir le box, ajuster l'assurance)
 //   POST { action: "preavis" }  → date de fin posée sur le contrat (sur le client de démo : carte CRM seulement)
 import { qui } from "../../lib/client.js";
+import { lister as listerInv, ajouter as ajouterInv, retirer as retirerInv } from "../../lib/inventaire.js";
 import { dossier, ranger, lireMandat, ibanValide, signerMandat } from "../../lib/dossier.js";
 import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } from "../../lib/nexudus.js";
 
@@ -39,6 +40,16 @@ function prochaine(date, jourFact) {
   let d = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), j));
   if (d <= maintenant) d = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() + 1, j));
   return isoZ(d);
+}
+
+// Box du contrat : son nom et l'id de l'unité du plan Nexudus.
+async function boxDuContrat(env, id) {
+  const [ct, cat] = await Promise.all([lire(env, `/billing/coworkercontracts/${id.contrat}`), catalogue(env)]);
+  if (Number(ct.CoworkerId) !== id.client) throw new Error("Contrat sans rapport avec ce client.");
+  const nom = String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0].trim();
+  const u = Object.values(cat.etages).flat().find(x => x.nom === nom);
+  if (!u) throw pub(409, "Aucun box n'est rattaché à ce contrat.");
+  return { boxId: u.id, nom };
 }
 
 // ---------- Lecture ----------
@@ -334,6 +345,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
       return new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     } catch (e) { console.error("document", e.message); return err(502, "Document indisponible pour le moment."); }
   }
+  if (q.has("inventaire")) {
+    try { const b = await boxDuContrat(env, id); return json(200, { ok: true, box: b.nom, objets: await listerInv(env, b.boxId) }); }
+    catch (e) { console.error("inventaire", e.message); return err(502, "Nexudus ne répond pas pour le moment.", e.message); }
+  }
   if (q.has("dossier")) {
     try {
       const fichiers = await dossier(env, id);
@@ -467,6 +482,18 @@ async function agir(env, id, d) {
     });
     const [jj, mm, aaaa] = finFr.split("/");
     return { fin: `${aaaa}-${mm}-${jj}T12:00:00Z` };
+  }
+  if (d.action === "inventaire-ajout") {
+    const nom = String(d.nom || "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (nom.length < 2) throw pub(400, "Indiquez l'objet à ajouter.");
+    const b = await boxDuContrat(env, id);
+    if ((await listerInv(env, b.boxId)).length >= 40) throw pub(400, "L'inventaire de ce box compte déjà 40 objets.");
+    return { objet: await ajouterInv(env, id, b.boxId, b.nom, nom) };
+  }
+  if (d.action === "inventaire-retrait") {
+    const b = await boxDuContrat(env, id);
+    await retirerInv(env, b.boxId, Number(d.objet));
+    return {};
   }
   if (d.action === "sepa") {
     const titulaire = String(d.titulaire || "").replace(/[\u0000-\u001f·]/g, " ").trim().slice(0, 70);
