@@ -72,6 +72,6 @@ export async function onRequestPost({ request, env }) {
 
 export function onRequestGet({ request }) {
   const url = new URL(request.url);
-  if (url.searchParams.has("sortir")) return new Response(null, { status: 303, headers: { location: "/espace/connexion/", "set-cookie": sortie } });
+  if (url.searchParams.has("sortir")) return new Response(null, { status: 303, headers: { location: url.searchParams.get("sortir") === "en" ? "/en/espace/connexion/" : "/espace/connexion/", "set-cookie": sortie } });
   return err(405, "Méthode non autorisée.");
 }

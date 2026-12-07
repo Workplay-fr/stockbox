@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207103954">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207105658">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -34,6 +34,7 @@
   <div class="pm-t"><span class="avatar" aria-hidden="true"><span data-t="initiale">·</span></span><span><b data-t="pm-nom">Mon profil</b><small data-t="pm-email">&nbsp;</small></span></div>
   <div class="pm-box"><span><small class="mute">Votre box</small><b data-t="pm-box">—</b></span><span class="direct"><i></i>Lu dans Nexudus <span data-t="maj"></span></span></div>
   <a role="menuitem" href="#compte"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Mon compte</a>
+  <a role="menuitem" href="/en/espace/" lang="en" data-langue><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>English version</a>
   <a role="menuitem" href="/api/connexion?sortir"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Se déconnecter</a>
 </div>
 
@@ -288,7 +289,7 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207103954"></script>
+<script type="module" src="/espace/espace.js?v=20261207105658"></script>
 <div class="ticker" id="ticker" hidden><span class="tk-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>Annonce</span><button type="button" class="tk-fil" id="tk-fil" aria-label="Lire l'annonce"><span class="tk-piste" id="tk-piste"></span></button><button type="button" class="tk-x" id="tk-x" aria-label="Masquer l'annonce">×</button></div>
 <dialog class="conf annonce-d" id="annonce-d" aria-labelledby="ad-titre"><div class="gl ad-corps" id="ad-corps"></div></dialog>
 <div class="conv-plein" id="conv-plein" role="dialog" aria-modal="true" aria-label="Demande" hidden></div>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StockBox · Sign in to my account</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207105658">
+<style>
+.porte{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.carte{width:min(440px,100%);padding:32px;display:flex;flex-direction:column;gap:18px;border-radius:28px;animation:up .7s var(--ease) both}
+.carte h1{font-size:34px}
+.champ{display:flex;flex-direction:column;gap:6px}
+.champ label{font-size:13.5px;color:var(--mute)}
+.champ input{height:50px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:var(--txt);padding:0 14px;font:inherit;font-size:16px;transition:border-color .2s,background .2s}
+.champ input:focus{outline:none;border-color:var(--tg2);background:rgba(255,255,255,.1)}
+.champ input::placeholder{color:var(--faint)}
+.sep{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:13px}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.btn{width:100%}
+.pied{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px}
+</style>
+</head>
+<body>
+<div class="fond" aria-hidden="true"></div>
+<main class="porte">
+  <div class="carte gl">
+    <a class="marque" href="/en/" style="padding:0"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg><span>StockBox<small>Saint-Ouen</small></span></a>
+    <div>
+      <h1>My account.</h1>
+      <p class="chapo" style="margin-top:8px">Open your unit, prepare your visit and find your invoices.</p>
+    </div>
+    <form id="form" novalidate style="display:flex;flex-direction:column;gap:14px">
+      <div class="champ"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="you@example.com" required></div>
+      <div class="champ"><label for="mdp">Password</label><input id="mdp" type="password" autocomplete="current-password" required></div>
+      <div id="retour" aria-live="polite"></div>
+      <button class="btn btn-tg" type="submit" id="go">Sign in</button>
+    </form>
+    <div class="sep">or</div>
+    <button class="btn btn-v" type="button" id="demo" style="padding:15px 18px;font-size:15px">Try the demo account</button>
+    <div class="pied">
+      <button class="lien" type="button" id="oubli" style="background:none;border:0;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:4px;cursor:pointer;font:inherit;font-size:13.5px">Forgot password</button>
+      <span class="direct"><i></i>Sign-in checked by Nexudus</span>
+      <a href="/espace/connexion/" lang="fr" style="color:var(--mute)">Français</a>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const MSG = { "E-mail ou mot de passe incorrect.": "Incorrect email or password.", "Trop de tentatives. Réessayez dans un quart d'heure.": "Too many attempts. Try again in fifteen minutes.", "Indiquez votre e-mail et votre mot de passe.": "Enter your email and password.",
+    "Nexudus vous demande de définir un nouveau mot de passe : faites-le depuis « Mot de passe oublié ».": "Nexudus asks you to set a new password: use “Forgot password”.",
+    "Ce compte utilise la double authentification : connectez-vous depuis le portail Nexudus.": "This account uses two-factor authentication: sign in from the Nexudus portal.",
+    "Aucun client StockBox ne correspond à cet e-mail.": "No StockBox customer matches this email.", "Vous n'avez pas de box en cours chez StockBox.": "You have no active unit with StockBox." };
+  const suite = (() => { const h = new URLSearchParams(location.search).get("suite") || ""; return /^#(box|venues?|contrat|paiements|aide|compte)$/.test(h) ? h : ""; })();
+  const aller = () => location.replace("/en/espace/" + suite);
+  async function envoyer(corps, bouton, texte) {
+    bouton.disabled = true; const avant = bouton.textContent; bouton.textContent = texte;
+    try {
+      const r = await fetch("/api/connexion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
+      const d = await r.json().catch(() => ({ ok: false, erreur: "Unreadable response." }));
+      if (d.ok) return aller();
+      $("#retour").innerHTML = `<div class="ko">${MSG[d.erreur] || (d.erreur ? "Sign-in failed. Please check your details." : "Sign-in failed.")}</div>`;
+    } catch { $("#retour").innerHTML = `<div class="ko">Sign-in failed. Check your connection.</div>`; }
+    bouton.disabled = false; bouton.textContent = avant;
+  }
+  $("#form").addEventListener("submit", e => {
+    e.preventDefault();
+    const email = $("#email").value.trim(), mdp = $("#mdp").value;
+    if (!email || !mdp) { $("#retour").innerHTML = `<div class="ko">Enter your email and password.</div>`; return; }
+    envoyer({ email, mot_de_passe: mdp }, $("#go"), "Checking…");
+  });
+  $("#oubli").addEventListener("click", async () => {
+    const email = $("#email").value.trim();
+    if (!email) { $("#retour").innerHTML = `<div class="ko">Enter your email first, then click “Forgot password”.</div>`; $("#email").focus(); return; }
+    try { await fetch("/api/connexion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ oubli: true, email }) }); } catch {}
+    $("#retour").innerHTML = `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>If an account exists for ${email.replace(/[<>&"]/g, "")}, Nexudus has just sent it a link to choose a new password.</span></div>`;
+  });
+  $("#demo").addEventListener("click", e => envoyer({ demo: true }, e.currentTarget, "Opening…"));
+  // Déjà connecté : on file directement dans l'espace.
+  fetch("/api/espace").then(r => { if (r.ok) aller(); }).catch(() => {});
+})();
+</script>
+</body>
+</html>
