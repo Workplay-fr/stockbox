@@ -69,6 +69,9 @@ async function etat(env, id) {
   const resas = (await lire(env, `/spaces/bookings?Booking_Coworker=${id.client}&from_Booking_FromTime=${isoZ(new Date())}&orderBy=FromTime&dir=0&size=10`).catch(() => ({ Records: [] }))).Records || [];
   const achats = (await lire(env, `/billing/coworkerproducts?CoworkerProduct_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=20`).catch(() => ({ Records: [] }))).Records || [];
   const moyen = await moyenPaiement(env, id).catch(() => null);
+  const msgs = (await lire(env, `/support/helpdeskmessages?HelpDeskMessage_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=10`).catch(() => ({ Records: [] }))).Records || [];
+  const pv = msgs.find(m => Number(m.CoworkerId) === id.client && Number(m.BusinessId) === CFG.business && !m.Closed && /^Préavis/i.test(m.Subject || ""));
+  const pvFin = pv && (String(pv.Subject).match(/(\d{2})\/(\d{2})\/(\d{4})/) || null);
   const venueIds = new Set(Object.values(VENUE));
   const venueAVenir = resas.filter(r => Object.values(RESSOURCES).includes(Number(r.ResourceId)) && new Date(z(r.FromTime)) > new Date())[0] || null;
 
@@ -85,6 +88,7 @@ async function etat(env, id) {
     plusGrand,
     factures: factures.filter(f => !f.Void && !f.Draft).map(f => ({ id: f.Id, numero: f.InvoiceNumber, date: z(f.CreatedOn), echeance: z(f.DueDate), total: Number(f.TotalAmount ?? f.Total ?? 0), du: Number(f.DueAmount ?? (f.Paid ? 0 : f.TotalAmount) ?? 0), payee: !!f.Paid })),
     moyen,
+    preavis: pv ? { demande: z(pv.CreatedOn), fin: pvFin ? `${pvFin[3]}-${pvFin[2]}-${pvFin[1]}T12:00:00Z` : null } : null,
     portailFactures: PORTAIL_FACTURES, codePortail: CODE_PORTAIL,
     dernierPassage: passages[0] ? z(passages[0].FromTime) : null,
     passages: passages.filter(p => Number(p.CoworkerId) === id.client).map(p => z(p.FromTime)),
@@ -449,11 +453,17 @@ async function agir(env, id, d) {
   }
   if (d.action === "preavis") {
     const ct = await lire(env, `/billing/coworkercontracts/${id.contrat}`);
-    const fin = new Date(Date.now() + (ct.CancellationLimitDays ?? 15) * 864e5);
-    const finJour = isoZ(new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth(), fin.getUTCDate())));
-    await carteCrm(env, id, `Préavis : box ${String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0]}`, `Préavis donné depuis l'espace client. Fin souhaitée le ${finJour.slice(0, 10).split("-").reverse().join("/")}.${id.demo ? "\n(Client de démonstration : contrat laissé tel quel.)" : ""}`);
-    if (!id.demo) await nx(env, "PUT", "/billing/coworkercontracts", { ...ct, CancellationDate: finJour });
-    return { fin: finJour, applique: !id.demo };
+    const jours = ct.CancellationLimitDays ?? 15;
+    const fin = new Date(Date.now() + jours * 864e5);
+    const finFr = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" }).format(fin);
+    const box = String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0];
+    await nx(env, "POST", "/support/helpdeskmessages", {
+      BusinessId: CFG.business, CoworkerId: id.client, HelpDeskDepartmentId: AIDE[1].id, Priority: 2,
+      Subject: `Préavis · box ${box} · fin le ${finFr}`,
+      MessageText: `Je donne mon préavis de ${jours} jours pour le box ${box}. Dernier jour souhaité : ${finFr}. Merci de me confirmer la date de fin et le rendez-vous de restitution.${id.demo ? "\n(Compte de démonstration.)" : ""}`,
+    });
+    const [jj, mm, aaaa] = finFr.split("/");
+    return { fin: `${aaaa}-${mm}-${jj}T12:00:00Z` };
   }
   if (d.action === "compte") {
     const c = await lire(env, `/spaces/coworkers/${id.client}`);

@@ -115,7 +115,7 @@ function remplir(e) {
   PASSAGES = e.passages || (e.dernierPassage ? [e.dernierPassage] : []); rendrePassages();
   T("depuis", `Depuis le ${jour(e.contrat.debut)} · sans engagement`);
   T("formule", e.box.formule || "");
-  T("preavis", e.contrat.fin ? `Fin le ${jour(e.contrat.fin)}` : `${e.contrat.preavisJours} jours`);
+  etatPreavis(e);
   if (e.plusGrand) {
     T("plus-texte", `Le box ${e.plusGrand.nom} (${e.plusGrand.taille} m², ${e.plusGrand.etage == e.box.etage ? "même étage" : "étage " + e.plusGrand.etage}) est libre en ce moment, à ${eur(e.plusGrand.prix)} par mois, soit ${eur(e.plusGrand.ecart)} de plus. Nous y déplaçons vos affaires.`);
     T("plus-bouton", `Demander le box ${e.plusGrand.nom}`);
@@ -123,7 +123,7 @@ function remplir(e) {
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
   $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : f.du > 0 ? `À régler · ${eur(f.du)}` : "À payer"}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">Télécharger</a>${!f.payee && f.du > 0 ? `<a class="btn btn-tg petit" href="${lienPayer(e, f)}" target="_blank" rel="noopener">Payer</a>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
-  T("cp-texte", `Votre contrat prendra fin dans ${e.contrat.preavisJours} jours. La demande arrive dans le CRM StockBox${e.demo ? " (sur ce compte de démonstration, le contrat reste actif)" : " et la date de fin est posée sur votre contrat dans Nexudus"}.`);
+  T("cp-texte", `Votre préavis est de ${e.contrat.preavisJours} jours. La demande part dans le helpdesk Nexudus de l'équipe StockBox, qui vous confirme la date et le rendez-vous de restitution. Vous la suivez dans Aide, rubrique Mes demandes.`);
 }
 
 // Paiement d'une facture : page Factures du portail membre Nexudus (paiement en ligne).
@@ -208,11 +208,24 @@ $("#assurances").addEventListener("click", async e => {
   try { await api({ action: "demande", sujet: "assurance", assurance: b.dataset.assur }); $("#assur-retour").innerHTML = OK("Demande envoyée dans le CRM StockBox. La nouvelle couverture sera ajoutée à votre contrat."); }
   catch (er) { $("#assur-retour").innerHTML = KO(er.message); $("#assurances").querySelectorAll("button").forEach(x => { x.disabled = false; }); }
 });
-$("#preavis").addEventListener("click", e => { e.preventDefault(); if (E) $("#conf-preavis").showModal(); });
+// Préavis : date de fin calculée (aujourd'hui + préavis du contrat), puis demande dans le helpdesk Nexudus.
+function etatPreavis(e) {
+  const pv = e.preavis || (e.contrat.fin ? { fin: e.contrat.fin } : null);
+  $("#preavis").hidden = !!pv;
+  T("preavis", pv ? `Préavis demandé · fin le ${jourMois(pv.fin)}` : `Préavis de ${e.contrat.preavisJours} jours`);
+  $("[data-t=preavis]").classList.toggle("pv-fait", !!pv);
+}
+const jourMois = d => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+$("#preavis").addEventListener("click", () => {
+  if (!E) return;
+  T("cp-fin", `Votre dernier jour serait le ${jourMois(Date.now() + E.contrat.preavisJours * 864e5)}.`);
+  $("#conf-preavis").showModal();
+});
 $("#conf-preavis").addEventListener("close", async () => {
   if ($("#conf-preavis").returnValue !== "oui") return;
-  try { const d = await api({ action: "preavis" }); T("preavis", `Fin le ${jour(d.fin)}`); if (d.applique) T("echeance-detail", `Fin du contrat le ${jour(d.fin)}`); }
-  catch (er) { T("preavis", er.message); }
+  const b = $("#preavis"); b.disabled = true;
+  try { const d = await api({ action: "preavis" }); E.preavis = { demande: new Date().toISOString(), fin: d.fin }; etatPreavis(E); aideCharge = false; }
+  catch (er) { T("preavis", er.message); b.disabled = false; }
 });
 
 // ---------- Inventaire (gardé sur l'appareil : Nexudus n'a pas d'équivalent) ----------

@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207091828">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207091922">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -126,8 +126,9 @@
             </dl>
             <div class="liste">
               <a href="/api/espace?document=contrat" target="_blank" rel="noopener" id="doc-contrat"><span>Contrat de location<br><small class="mute" data-t="doc-contrat-d">Document PDF</small></span><span class="mute">Ouvrir</span></a>
-              <a href="#paiements" id="preavis"><span>Donner mon préavis</span><span class="mute" data-t="preavis">15 jours</span></a>
+
             </div>
+            <div class="preavis-l"><button class="btn btn-v" type="button" id="preavis">Donner mon préavis</button><span class="mute s13" data-t="preavis">Préavis de 15 jours</span></div>
           </div>
           <div class="gl carte" id="carte-paiement">
             <div class="fl"><h2>Moyen de paiement</h2><span class="tag">Prélevé à chaque échéance</span></div>
@@ -252,9 +253,10 @@
 
 <dialog class="conf" id="conf-preavis" aria-labelledby="cp-t">
   <form method="dialog" class="gl">
-    <h2 id="cp-t">Donner votre préavis ?</h2>
+    <h2 id="cp-t">Donner mon préavis</h2>
+    <p style="margin:0;font:600 20px/1.3 var(--t)" data-t="cp-fin">&nbsp;</p>
     <p class="mute" style="margin:0" data-t="cp-texte">&nbsp;</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-tg" value="oui">Confirmer le préavis</button><button class="btn btn-v" value="non">Annuler</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-tg" value="oui">Confirmer mon préavis</button><button class="btn btn-v" value="non">Annuler</button></div>
   </form>
 </dialog>
 
@@ -266,6 +268,6 @@
   </div>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207091828"></script>
+<script type="module" src="/espace/espace.js?v=20261207091922"></script>
 </body>
 </html>
