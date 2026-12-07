@@ -625,7 +625,8 @@ dialog.fen::backdrop{background:rgba(5,22,17,.45);backdrop-filter:blur(8px)}
 @media (max-width:1000px){.imm{grid-template-columns:minmax(0,1fr);width:calc(100vw - 16px)}.imm-tete{width:calc(100vw - 16px)}}
 /* ===== Mobile : navigation au pouce ===== */
 @media (max-width:700px){
-  body{padding-bottom:84px}
+  body{padding-bottom:0}
+  .pied{padding-bottom:calc(110px + 84px + env(safe-area-inset-bottom))}
   /* Barre du bas pleine largeur, avec le box choisi, et Atlas en rond à sa droite */
   .dock{left:10px;right:76px;bottom:12px;transform:translateY(140%);justify-content:space-between;gap:10px;padding:6px 6px 6px 16px;border-radius:22px;max-width:none}
   .dock.vu{transform:translateY(0)}
@@ -1032,3 +1033,35 @@ dialog.fen::backdrop{background:rgba(5,22,17,.45);backdrop-filter:blur(8px)}
 .pied .ad-fl{margin-left:auto;width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--tg);color:#1a1205;font-size:18px;transition:transform .25s}
 .pied .autre-demo:hover .ad-fl{transform:translateX(3px)}
 @media (max-width:560px){.pied .autre-demo img{width:76px}.pied .ad-fl{display:none}}
+
+/* ===== Mobile : cibles tactiles et petits écrans (audit décembre 2026) ===== */
+@media (max-width:700px){
+  .tarif{min-height:40px;align-items:center}
+  .hero-atlas{min-height:40px}
+  .reassure .hero-atlas{min-height:36px}
+  .faq summary{min-height:44px;align-items:center}
+  .ce-ligne{min-height:42px}
+  .agent-tete .fermer{min-width:40px;min-height:40px}
+  .dp-passer{min-height:40px;padding:0 12px}
+  /* Points du carrousel : la pastille reste fine, la zone de toucher fait 24 px */
+  .dp-points{gap:2px}
+  .dp-points button{position:relative;background:none;width:24px;height:24px}
+  .dp-points button::before{content:"";position:absolute;left:8px;top:8px;width:8px;height:8px;border-radius:99px;background:var(--ligne);transition:width .35s var(--ease),background .3s}
+  .dp-points button[aria-selected=true]{width:40px;background:none}
+  .dp-points button[aria-selected=true]::before{width:24px;background:var(--em)}
+  .lien-note{display:inline-block;padding:6px 0}
+}
+@media (max-width:1000px){.mt-btn{min-height:40px}}
+/* Très petits écrans : le menu des tailles s'ouvre sur toute la largeur de la ligne, sans sortir de l'écran */
+@media (max-width:480px){
+  .imm-ligne{position:relative}
+  .menu-tailles{position:static}
+  .mt-pop{left:0!important;right:0!important;width:auto!important;max-width:360px;margin:0 auto}
+}
+@media (max-width:700px){
+  .agent-tete .fermer{width:40px;height:40px}
+  .dock-atlas{min-width:44px;min-height:44px;justify-content:center}
+  .dp-mail{display:inline-block;padding:9px 4px}
+}
+/* Pendant la réservation sur mobile, l'onglet vidéo ne se pose pas sur le formulaire */
+@media (max-width:700px){body:has(#reserver:not([hidden])) .vonglet{display:none}}

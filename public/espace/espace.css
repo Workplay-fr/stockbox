@@ -505,3 +505,23 @@ body.a-ticker .app{padding-bottom:44px}
 }
 @media (max-width:767.98px){.ad-act{flex-direction:column}.ad-act .btn{width:100%;white-space:nowrap}.ad-corps{padding:20px}}
 @media (max-width:767.98px){.an-lg{display:none}}
+/* ===== Mobile : cibles tactiles et mise en page des cartes (audit décembre 2026) ===== */
+@media (max-width:767.98px){
+  .btn.petit{min-height:44px}
+  .du .btn{min-height:44px}
+  .bandeau a{display:inline-block;padding:6px 0}
+  .pas button{width:40px;height:40px}
+  .lien-p{min-height:40px;align-items:center}
+  .fact-a .lien{display:inline-block;padding:8px 0}
+  /* Prélèvement : le bouton passe sous le texte, sur toute la largeur */
+  .moyen{flex-wrap:wrap}
+  .moyen>span:nth-child(2){flex:1 1 calc(100% - 60px)}
+  .moyen .btn{flex:1 1 100%}
+  /* Factures : numéro et état sur une ligne, montant et actions sur la suivante */
+  .fact{flex-wrap:wrap;align-items:flex-start}
+  .fact>span:first-child{flex:1 1 100%}
+  .fact-a{flex:1 1 100%;justify-content:space-between}
+  .fact-a .btn{flex:1 1 100%}
+  /* Atlas ne masque plus les boutons des cartes : il se fait plus discret au défilement */
+  .atlas-fab{opacity:.92}
+}
