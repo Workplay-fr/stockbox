@@ -307,6 +307,56 @@ const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.bo
 // ---------- Aide (helpdesk Nexudus) ----------
 const sur = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const quandCourt = d => `${jour(d)}, ${heure(d)}`;
+// ---------- Aide : trois onglets (demandes, écrire, FAQ) ; sur mobile, une demande s'ouvre en plein écran ----------
+let TICKETS = [], ongletChoisi = null, ticketOuvert = null;
+const mobile = () => matchMedia("(max-width: 767.98px)").matches;
+function onglet(o, choisi) {
+  if (choisi) ongletChoisi = o;
+  document.querySelectorAll("[data-ao]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.ao === o)));
+  ["dem", "new", "faq"].forEach(k => { $("#av-" + k).hidden = k !== o; });
+}
+document.querySelectorAll("[data-ao]").forEach(b => b.addEventListener("click", () => onglet(b.dataset.ao, true)));
+$(".aide-onglets").addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const l = [...document.querySelectorAll("[data-ao]")], i = l.findIndex(b => b.getAttribute("aria-selected") === "true");
+  const n = l[(i + (e.key === "ArrowRight" ? 1 : -1) + l.length) % l.length]; onglet(n.dataset.ao, true); n.focus();
+});
+const etatTicket = t => t.ferme ? ["ferme", "Résolue"] : t.fil.length && !t.fil[t.fil.length - 1].moi ? ["recue", "Réponse reçue"] : ["ouvert", "En cours"];
+const filHtml = t => `<div class="fil">${t.fil.map(m => `<div class="bulle ${m.moi ? "moi" : ""}">${sur(m.texte)}<small>${m.moi ? "Vous" : sur(m.auteur || "Équipe StockBox")} · ${quandCourt(m.date)}</small></div>`).join("")}</div>`;
+const repHtml = t => t.ferme ? `<p class="mute s13" style="margin:0">Demande résolue. Pour une suite, écrivez une nouvelle demande.</p>` : `<form class="repondre" data-rep="${t.id}"><input maxlength="2000" placeholder="Répondre à l'équipe…" aria-label="Votre réponse"><button class="ajout" type="submit">Envoyer</button></form>`;
+function rendreTickets() {
+  const ouverts = TICKETS.filter(t => !t.ferme);
+  const nb = $("#ao-nb"); nb.hidden = !ouverts.length; nb.textContent = ouverts.length;
+  if (ticketOuvert === null && ouverts.length) ticketOuvert = ouverts[0].id;
+  $("#tickets").innerHTML = TICKETS.length ? TICKETS.map(t => {
+    const [c, l] = etatTicket(t), der = t.fil[t.fil.length - 1], ouvert = t.id === ticketOuvert;
+    return `<div class="ticket gl${ouvert ? " deplie" : ""}${t.ferme ? " clos" : ""}" data-ticket="${t.id}">
+      <button type="button" class="h" data-voir="${t.id}" aria-expanded="${ouvert}">${c === "recue" ? '<span class="pt" aria-hidden="true"></span>' : ""}<span class="tx"><b>${sur(t.sujet)}</b><span class="mute s13 meta">${sur(t.departement || "")} · ${quandCourt(t.date)}</span><span class="apercu">${der ? (der.moi ? "Vous : " : "Équipe : ") + sur(der.texte) : ""}</span></span><span class="badge ${c}">${l}</span><span class="chev" aria-hidden="true">›</span></button>
+      <div class="corps">${filHtml(t)}${repHtml(t)}</div>
+    </div>`; }).join("") : `<div class="gl" style="padding:20px"><p class="mute" style="margin:0">Aucune demande pour l'instant. <a href="#aide" data-ao-lien="new">Écrire à l'équipe</a> ou parcourir les <a href="#aide" data-ao-lien="faq">questions fréquentes</a>.</p></div>`;
+  if (!$("#conv-plein").hidden) ouvrirPlein(+$("#conv-plein").dataset.t);
+}
+function ouvrirPlein(id) {
+  const t = TICKETS.find(x => x.id === id); if (!t) return;
+  const [c, l] = etatTicket(t), z = $("#conv-plein");
+  z.dataset.t = id;
+  z.innerHTML = `<div class="cp-tete"><button type="button" class="cp-retour" data-fermer-plein aria-label="Retour aux demandes">‹</button><span class="tx"><b>${sur(t.sujet)}</b><span class="mute s13">${sur(t.departement || "")} · ${jourMois(t.date)}</span></span><span class="badge ${c}">${l}</span></div>
+    <div class="cp-corps">${filHtml(t)}</div><div class="cp-pied">${repHtml(t)}</div>`;
+  z.hidden = false; document.body.classList.add("plein-ouvert");
+  const c2 = z.querySelector(".cp-corps"); c2.scrollTop = c2.scrollHeight;
+  z.querySelector(".cp-retour").focus();
+}
+function fermerPlein() { const z = $("#conv-plein"), id = z.dataset.t; z.hidden = true; document.body.classList.remove("plein-ouvert"); const b = document.querySelector(`[data-voir="${id}"]`); if (b) b.focus(); }
+$("#tickets").addEventListener("click", e => {
+  const l = e.target.closest("[data-ao-lien]"); if (l) { e.preventDefault(); onglet(l.dataset.aoLien, true); return; }
+  const b = e.target.closest("[data-voir]"); if (!b) return;
+  const id = +b.dataset.voir;
+  if (mobile()) { ouvrirPlein(id); return; }
+  ticketOuvert = ticketOuvert === id ? -1 : id; rendreTickets();
+});
+$("#conv-plein").addEventListener("click", e => { if (e.target.closest("[data-fermer-plein]")) fermerPlein(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#conv-plein").hidden) fermerPlein(); });
+window.addEventListener("hashchange", () => { if (!$("#conv-plein").hidden) fermerPlein(); });
 async function chargerAide() {
   aideCharge = true;
   try {
@@ -314,11 +364,8 @@ async function chargerAide() {
     dep = dep || d.departements[0].id;
     FAQ = d.faq || []; rendreFaq();
     $("#departements").innerHTML = d.departements.map(x => `<button type="button" class="chip" aria-pressed="${x.id === dep}" data-dep="${x.id}">${sur(x.nom)}</button>`).join("");
-    $("#tickets").innerHTML = d.tickets.length ? d.tickets.map(t => `<div class="ticket gl" data-ticket="${t.id}">
-      <div class="h"><div><b>${sur(t.sujet)}</b><div class="mute" style="font-size:13px">${sur(t.departement || "")} · ${quandCourt(t.date)}</div></div><span class="badge ${t.ferme ? "ferme" : "ouvert"}">${t.ferme ? "Résolue" : "En cours"}</span></div>
-      <div class="fil">${t.fil.map(m => `<div class="bulle ${m.moi ? "moi" : ""}">${sur(m.texte)}<small>${m.moi ? "Vous" : sur(m.auteur || "Équipe StockBox")} · ${quandCourt(m.date)}</small></div>`).join("")}</div>
-      <form class="repondre" data-rep="${t.id}"><input maxlength="2000" placeholder="Répondre…" aria-label="Votre réponse"><button class="ajout" type="submit">Envoyer</button></form>
-    </div>`).join("") : `<div class="gl" style="padding:20px"><p class="mute" style="margin:0">Aucune demande pour l'instant.</p></div>`;
+    TICKETS = d.tickets || []; rendreTickets();
+    if (!ongletChoisi) onglet(TICKETS.some(t => !t.ferme) ? "dem" : "faq");
   } catch (er) { $("#tickets").innerHTML = KO(er.message); aideCharge = false; }
 }
 async function api_get_aide() {
@@ -336,18 +383,21 @@ $("#ticket").addEventListener("submit", async e => {
   b.disabled = true; b.textContent = "Envoi dans Nexudus…";
   try {
     await api({ action: "ticket", departement: dep, sujet, message });
-    $("#ticket-retour").innerHTML = OK("Demande envoyée. Elle est dans le helpdesk de l'équipe StockBox."); $("#t-sujet").value = ""; $("#t-message").value = "";
-    await chargerAide();
+    $("#ticket-retour").innerHTML = ""; $("#t-sujet").value = ""; $("#t-message").value = "";
+    ticketOuvert = null; await chargerAide(); onglet("dem", true);
+    $("#tickets").insertAdjacentHTML("afterbegin", `<div class="aide-ok">${OK("Demande envoyée. Elle est dans le helpdesk de l'équipe StockBox.")}</div>`);
   } catch (er) { $("#ticket-retour").innerHTML = KO(er.message); }
   b.disabled = false; b.textContent = "Envoyer ma demande";
 });
-$("#tickets").addEventListener("submit", async e => {
+async function envoyerReponse(e) {
   const f = e.target.closest("[data-rep]"); if (!f) return; e.preventDefault();
   const i = f.querySelector("input"), v = i.value.trim(); if (!v) return;
   f.querySelector("button").disabled = true;
-  try { await api({ action: "repondre", ticket: +f.dataset.rep, message: v }); await chargerAide(); }
+  try { await api({ action: "repondre", ticket: +f.dataset.rep, message: v }); ticketOuvert = +f.dataset.rep; await chargerAide(); }
   catch (er) { f.insertAdjacentHTML("afterend", KO(er.message)); f.querySelector("button").disabled = false; }
-});
+}
+$("#tickets").addEventListener("submit", envoyerReponse);
+$("#conv-plein").addEventListener("submit", envoyerReponse);
 // La FAQ vient de Nexudus : on n'en garde que le texte (paragraphes simples), sans balises.
 const texte = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent.trim(); };
 function rendreFaq() {
