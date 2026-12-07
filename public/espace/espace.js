@@ -94,7 +94,11 @@ function remplir(e) {
   T("passage", e.dernierPassage ? quandDit(e.dernierPassage) : "Aucun pour l'instant");
   T("passage-detail", e.dernierPassage ? "Enregistré dans Nexudus" : "Ouvrez votre box pour en créer un");
   T("echeance", e.contrat.prochaineEcheance ? `${eur(e.contrat.prix || e.contrat.loyer)} · ${jour(e.contrat.prochaineEcheance)}` : eur(e.contrat.loyer));
-  T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : "Prélèvement automatique");
+  T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : e.moyen ? "Prélèvement automatique" : "Aucun moyen de paiement");
+  // Factures à régler : une seule source, Nexudus (montant dû de chaque facture).
+  const dues = e.factures.filter(f => !f.payee && f.du > 0), du = dues.reduce((a, f) => a + f.du, 0);
+  $("#bandeau-du").hidden = !dues.length;
+  if (dues.length) { T("du-texte", `${dues.length} facture${dues.length > 1 ? "s" : ""} à régler · ${eur(du)}`); $("#du-payer").href = lienPayer(e, dues[0]); }
   if (e.prochaineVenue) { T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(e.prochaineVenue.debut)} · ${heure(e.prochaineVenue.debut)}`); T("venue-detail", "Chariot réservé dans Nexudus"); }
   T("venue-kick", `Box ${e.box.nom} · Saint-Ouen`);
   T("initiale", (e.client.prenom || "·").slice(0, 1).toUpperCase());
@@ -114,9 +118,12 @@ function remplir(e) {
   } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
-  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span></span><span style="display:flex;gap:10px;align-items:center"><b style="font-weight:600">${eur(f.total)}</b><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : "À payer"}</span></span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
+  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : f.du > 0 ? `À régler · ${eur(f.du)}` : "À payer"}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">Télécharger</a>${!f.payee && f.du > 0 ? `<a class="btn btn-tg petit" href="${lienPayer(e, f)}" target="_blank" rel="noopener">Payer</a>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
   T("cp-texte", `Votre contrat prendra fin dans ${e.contrat.preavisJours} jours. La demande arrive dans le CRM StockBox${e.demo ? " (sur ce compte de démonstration, le contrat reste actif)" : " et la date de fin est posée sur votre contrat dans Nexudus"}.`);
 }
+
+// Paiement d'une facture : page Factures du portail membre Nexudus (paiement en ligne).
+const lienPayer = (e, f) => `${e.portailFactures}?facture=${encodeURIComponent(f.numero)}`;
 
 async function charger() {
   try { remplir(await api()); }

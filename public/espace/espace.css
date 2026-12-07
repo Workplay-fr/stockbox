@@ -315,3 +315,14 @@ body.bloque{overflow:hidden}
   .atlas-fab svg{width:22px;height:22px}
   .onglets .nv:active,.barre .avatar:active{transform:scale(.96)}
 }
+/* Facture à régler */
+.du{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 16px;border-color:rgba(242,140,40,.45);background:linear-gradient(160deg,rgba(242,140,40,.16),rgba(242,140,40,.05)),rgba(6,34,27,.8)}
+.du[hidden]{display:none}
+.du-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(242,140,40,.2);flex:none}
+.du-ico svg{width:19px;height:19px;fill:none;stroke:var(--tg2);stroke-width:1.8;stroke-linecap:round}
+.du-t{flex:1;font-weight:600;font-size:15px}
+.btn.petit{padding:9px 18px;font-size:14px}
+.fact{align-items:center}
+.fact .badge{margin-top:5px;display:inline-block}
+.fact-a{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.fact-a .lien{font-size:13.5px}

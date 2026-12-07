@@ -68,6 +68,7 @@ async function etat(env, id) {
   const passages = (await lire(env, `/spaces/checkins?Checkin_Coworker=${id.client}&orderBy=FromTime&dir=1&size=8`).catch(() => ({ Records: [] }))).Records || [];
   const resas = (await lire(env, `/spaces/bookings?Booking_Coworker=${id.client}&from_Booking_FromTime=${isoZ(new Date())}&orderBy=FromTime&dir=0&size=10`).catch(() => ({ Records: [] }))).Records || [];
   const achats = (await lire(env, `/billing/coworkerproducts?CoworkerProduct_Coworker=${id.client}&orderBy=CreatedOn&dir=1&size=20`).catch(() => ({ Records: [] }))).Records || [];
+  const moyen = await moyenPaiement(env, id).catch(() => null);
   const venueIds = new Set(Object.values(VENUE));
   const venueAVenir = resas.filter(r => Object.values(RESSOURCES).includes(Number(r.ResourceId)) && new Date(z(r.FromTime)) > new Date())[0] || null;
 
@@ -82,7 +83,9 @@ async function etat(env, id) {
     assurance: assurance ? { nom: assurance.nom, prix: assurance.prix } : null,
     assurances: cat.produits.assurances,
     plusGrand,
-    factures: factures.map(f => ({ numero: f.InvoiceNumber, date: z(f.CreatedOn), total: Number(f.TotalAmount ?? f.Total ?? 0), payee: !!f.Paid })),
+    factures: factures.filter(f => !f.Void && !f.Draft).map(f => ({ id: f.Id, numero: f.InvoiceNumber, date: z(f.CreatedOn), echeance: z(f.DueDate), total: Number(f.TotalAmount ?? f.Total ?? 0), du: Number(f.DueAmount ?? (f.Paid ? 0 : f.TotalAmount) ?? 0), payee: !!f.Paid })),
+    moyen,
+    portailFactures: PORTAIL_FACTURES,
     dernierPassage: passages[0] ? z(passages[0].FromTime) : null,
     passages: passages.filter(p => Number(p.CoworkerId) === id.client).map(p => z(p.FromTime)),
     prochaineVenue: venueAVenir ? { debut: z(venueAVenir.FromTime), fin: z(venueAVenir.ToTime) } : null,
@@ -175,7 +178,7 @@ async function historique(env, id) {
 // ---------- Documents (page imprimable, à enregistrer en PDF) ----------
 const echap = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const dateFr = d => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }) : "—";
-export async function document(env, id, quoi) {
+export async function document(env, id, quoi, fid) {
   const [e, c] = [await etat(env, id), await lire(env, `/spaces/coworkers/${id.client}`)];
   const adresse = [c.Address, [c.PostCode, c.CityName].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Adresse non renseignée";
   const ref = `SBX-${e.contrat.id}`;
@@ -194,13 +197,26 @@ export async function document(env, id, quoi) {
 <tr><th>Franchise</th><td>150 € par sinistre</td></tr>
 <tr><th>Prise d'effet</th><td>${dateFr(e.contrat.debut)}, reconduite chaque mois avec le contrat de location</td></tr></table>
 <p class="petit">Exclusions principales : biens interdits au règlement intérieur, espèces et titres, bijoux au-delà de 1 500 €, dommages dus à une humidité préexistante. En cas de sinistre, déclarez-le dans les 5 jours ouvrés depuis « Aide et demandes ».</p>`;
+  } else if (quoi === "facture") {
+    const f = await lire(env, `/billing/coworkerinvoices/${Number(fid)}`).catch(() => null);
+    if (!f || Number(f.CoworkerId) !== id.client) return null;
+    const lignes = String(f.Description || "").replace(/<small>.*?<\/small>/gi, "").replace(/<[^>]+>/g, "").split(/,\s*(?=[A-ZÉ])/).map(x => x.trim()).filter(Boolean);
+    titre = `Facture ${echap(f.InvoiceNumber)}`;
+    corps = `<p class="ent">Copie de la facture émise par Nexudus pour StockBox · ${f.Paid ? "payée" : "à régler"}</p>
+<table><tr><th>Client</th><td>${echap(f.BillToName || c.FullName)}</td></tr>
+<tr><th>Période</th><td>Du ${dateFr(z(f.InvoiceFromDate))} au ${dateFr(z(f.InvoiceToDate))}</td></tr>
+<tr><th>Détail</th><td>${lignes.map(echap).join("<br>") || "—"}</td></tr>
+<tr><th>Montant</th><td>${Number(f.TotalAmount || 0)} €${Number(f.TaxAmount) ? ` dont ${Number(f.TaxAmount)} € de TVA` : ""}</td></tr>
+<tr><th>Déjà réglé</th><td>${Number(f.PaidAmount || 0)} €</td></tr>
+<tr><th>Reste à régler</th><td><b>${Number(f.DueAmount ?? 0)} €</b>${f.Paid ? "" : ` · échéance le ${dateFr(z(f.DueDate))}`}</td></tr></table>
+<p class="petit">Facture originale et paiement en ligne : portail membre StockBox, rubrique Factures.</p>`;
   } else {
     titre = "Contrat de location de box";
     corps = `<p class="ent">Contrat n° ${ref}</p>
 <table><tr><th>Bailleur</th><td>StockBox Saint-Ouen, 14 passage des Malles, 93400 Saint-Ouen</td></tr>
 <tr><th>Locataire</th><td>${echap(c.FullName)}${c.CompanyName ? `, ${echap(c.CompanyName)}` : ""}<br>${echap(adresse)}<br>${echap(c.Email)}</td></tr>
 <tr><th>Box loué</th><td>Box ${echap(e.box.nom)} · ${echap(e.box.etageNom)} · ${echap(e.box.formule)}</td></tr>
-<tr><th>Loyer</th><td>${e.contrat.loyer} € par mois${e.assurance ? `, plus ${echap(e.assurance.nom)} à ${e.assurance.prix} € par mois` : ""}</td></tr>
+<tr><th>Prix mensuel</th><td>${e.contrat.prix} € par mois${e.assurance ? ` (${e.contrat.loyer} € de loyer + ${e.assurance.prix} € pour ${echap(e.assurance.nom)})` : ""}</td></tr>
 <tr><th>Prise d'effet</th><td>${dateFr(e.contrat.debut)}</td></tr>
 <tr><th>Durée</th><td>Au mois, sans engagement. Préavis de ${e.contrat.preavisJours} jours.${e.contrat.fin ? ` Fin prévue le ${dateFr(e.contrat.fin)}.` : ""}</td></tr>
 <tr><th>Accès</th><td>Tous les jours de 6h à 22h avec un code personnel</td></tr>
@@ -245,6 +261,7 @@ async function moyenPaiement(env, id) {
 }
 // Page « Moyens de paiement » du portail membre. Intégrable en fenêtre seulement si le portail l'autorise (en-têtes vérifiés une fois).
 const PORTAIL = "https://stockbox.nexudus.site/stockbox/profile/payment-methods";
+const PORTAIL_FACTURES = "https://stockbox.spaces.nexudus.com/fr/invoices";   // factures du portail membre : paiement en ligne
 let portailInfo = null;
 async function portail() {
   if (portailInfo) return portailInfo;
@@ -318,6 +335,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
     catch (e) { console.error("dossier", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
   }
   if (q.has("fichier")) return await fichier(env, id, Number(q.get("fichier")));
+  if (q.has("facture")) {
+    const h = await document(env, id, "facture", q.get("facture")).catch(e => { console.error("facture", e.message); return null; });
+    return new Response(h || "Facture introuvable.", { status: h ? 200 : 404, headers: { "content-type": h ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
   if (q.has("paiement")) {
     try { return json(200, { ok: true, moyen: await moyenPaiement(env, id), portail: await portail() }); }
     catch (e) { console.error("paiement", e.message); return err(502, "Nexudus ne répond pas pour le moment.", e.message); }
