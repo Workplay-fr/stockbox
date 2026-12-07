@@ -301,6 +301,38 @@ $("#inventaire").addEventListener("click", async e => {
 });
 inventaire(); chargerInventaire();
 
+// ---------- Annonces de l'équipe (Flow > Annonces) ----------
+const VUES = "sb-annonces-masquees";
+const masquees = () => { try { return JSON.parse(localStorage.getItem(VUES)) || []; } catch { return []; } };
+let ANN = [];
+function rendreAnnonces() {
+  const l = ANN.filter(a => !masquees().includes(a.id));
+  $("#annonces").innerHTML = l.map(a => {
+    let href = a.bouton && a.bouton.url, ext = true;
+    try { const u = new URL(href, location.href); if (u.origin === location.origin && u.pathname.replace(/\/$/, "") === "/espace") { href = u.hash || "#box"; ext = false; } } catch {}
+    const long = a.texte.length > 150;
+    return `<article class="annonce gl${long ? " replie" : ""}" data-annonce="${a.id}">
+      <span class="an-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></span>
+      <div class="an-tx">
+        <div class="an-meta">Annonce<span class="an-lg"> de l'équipe StockBox</span>${a.depuis ? " · " + jourMois(a.depuis) : ""}</div>
+        <h2>${sur(a.titre)}</h2>
+        ${a.texte ? `<p>${sur(a.texte)}</p>${long ? `<button type="button" class="an-plus" data-an-plus>Lire la suite</button>` : ""}` : ""}
+        ${a.bouton ? `<div class="an-act"><a class="btn btn-v petit an-btn" href="${sur(href)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${sur(a.bouton.label)}</a></div>` : ""}
+      </div>
+      <button type="button" class="an-x" data-an-x="${a.id}" aria-label="Masquer cette annonce">×</button>
+    </article>`; }).join("");
+}
+async function chargerAnnonces() {
+  try { const r = await fetch("/api/espace?annonces"); const d = await r.json(); if (d.ok) { ANN = d.annonces || []; rendreAnnonces(); } } catch {}
+}
+$("#annonces").addEventListener("click", e => {
+  const x = e.target.closest("[data-an-x]");
+  if (x) { const id = +x.dataset.anX; try { localStorage.setItem(VUES, JSON.stringify([...masquees(), id].slice(-30))); } catch {} const c = x.closest(".annonce"); c.classList.add("part"); setTimeout(rendreAnnonces, 180); return; }
+  const p = e.target.closest("[data-an-plus]");
+  if (p) { const c = p.closest(".annonce"); c.classList.remove("replie"); p.remove(); }
+});
+chargerAnnonces();
+
 // Plan, une fois l'état connu.
 const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.box.etage, E.box.nom); } }, 200);
 

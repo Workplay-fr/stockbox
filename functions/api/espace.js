@@ -7,6 +7,7 @@
 //   POST { action: "preavis" }  → date de fin posée sur le contrat (sur le client de démo : carte CRM seulement)
 import { qui } from "../../lib/client.js";
 import { lister as listerInv, ajouter as ajouterInv, retirer as retirerInv, photo as photoInv } from "../../lib/inventaire.js";
+import { annonces } from "../../lib/annonces.js";
 import { dossier, ranger, lireMandat, ibanValide, signerMandat } from "../../lib/dossier.js";
 import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } from "../../lib/nexudus.js";
 
@@ -351,6 +352,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
       if (!r) return new Response("", { status: 404 });
       return new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "private, max-age=3600" } });
     } catch (e) { console.error("photo", e.message); return new Response("", { status: 404 }); }
+  }
+  if (q.has("annonces")) {
+    try { return json(200, { ok: true, annonces: await annonces(env) }); }
+    catch (e) { console.error("annonces", e.message); return json(200, { ok: true, annonces: [], detail: e.message }); }
   }
   if (q.has("inventaire")) {
     try { const b = await boxDuContrat(env, id); return json(200, { ok: true, box: b.nom, objets: await listerInv(env, b.boxId) }); }

@@ -466,3 +466,36 @@ body.plein-ouvert{overflow:hidden}
 }
 .aide-vue[hidden]{display:none}
 @media (max-width:767.98px){.aide-faq>.fl{display:none}}
+/* Annonces de l'équipe (Nexudus) */
+.annonces{display:flex;flex-direction:column;gap:12px}
+.annonces:empty{display:none}
+.annonce{position:relative;display:flex;gap:16px;align-items:flex-start;padding:20px 52px 20px 20px;border-color:rgba(255,176,97,.38);background:linear-gradient(140deg,rgba(242,140,40,.17),rgba(242,140,40,.03) 55%),rgba(6,34,27,.82);transition:opacity .18s,transform .18s}
+.annonce.part{opacity:0;transform:translateY(-6px)}
+.an-ico{width:44px;height:44px;border-radius:14px;background:rgba(242,140,40,.2);display:grid;place-items:center;flex:none}
+.an-ico svg{width:22px;height:22px;fill:none;stroke:#FFC48A;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.an-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.an-meta{font-size:13px;color:var(--mute)}
+.annonce h2{font:600 21px/1.2 var(--t);margin:0}
+.annonce p{margin:0;color:var(--mute);font-size:15px;line-height:1.55;max-width:68ch}
+.annonce.replie p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.an-plus{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--tg2);align-self:flex-start}
+.an-plus:focus-visible{outline:2px solid var(--tg2);outline-offset:2px;border-radius:6px}
+.an-act{margin-top:6px}
+.an-x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--mute);font-size:18px;line-height:1;cursor:pointer}
+.an-x:hover{color:var(--txt);border-color:rgba(255,255,255,.35)}
+@media (max-width:767.98px){
+  .annonce{flex-direction:column;gap:12px;padding:18px 18px 18px}
+  .an-ico{width:38px;height:38px;border-radius:12px}
+  .annonce h2{font-size:19px;padding-right:30px}
+  .an-act .btn{width:100%}
+}
+.an-btn{border-color:rgba(255,176,97,.55)!important;color:#FFD2A6!important}
+.an-btn:hover{background:rgba(242,140,40,.16)!important}
+@media (max-width:767.98px){
+  .annonce{gap:8px;padding:16px 18px 18px}
+  .an-ico{position:absolute;top:14px;left:18px;width:32px;height:32px;border-radius:10px}
+  .an-ico svg{width:18px;height:18px}
+  .an-meta{min-height:32px;display:flex;align-items:center;padding:0 40px 0 42px}
+  .an-x{top:14px;right:14px}
+}
+@media (max-width:767.98px){.an-lg{display:none}}
