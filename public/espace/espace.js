@@ -108,8 +108,13 @@ function remplir(e) {
     T("du-texte", sepa ? `${dues.length} facture${dues.length > 1 ? "s" : ""} · ${eur(du)} · prélevée${dues.length > 1 ? "s" : ""} le ${jourMois(datePrelevement(dues[0]))}` : `${dues.length} facture${dues.length > 1 ? "s" : ""} à régler · ${eur(du)}`);
     const a = $("#du-payer");
     if (sepa) { a.textContent = "Voir"; a.href = "#paiements"; a.removeAttribute("target"); a.className = "btn btn-v petit"; }
-    else { a.textContent = "Activer le prélèvement"; a.href = "#paiements"; a.removeAttribute("target"); a.dataset.sepa = "1"; a.className = "btn btn-tg petit"; }
-    if (sepa) delete a.dataset.sepa;
+    const dates = dues.map(datePrelevement), immediat = dates.every(d => d - Date.now() < 2 * 864e5);
+    T("du-note", sepa ? "" : dues.length > 1
+      ? `Les ${dues.length} factures (${eur(du)}) seront prélevées ${immediat ? "dès la mise en place" : "à leur échéance"}.`
+      : `La facture de ${eur(du)} sera prélevée ${immediat ? "dès la mise en place" : "le " + jourMois(dates[0])}.`);
+    $("#du-note").hidden = !!sepa;
+    if (!sepa) { a.textContent = "Activer le prélèvement"; a.href = "#paiements"; a.removeAttribute("target"); a.dataset.sepa = "1"; a.className = "btn btn-tg petit"; }
+    else delete a.dataset.sepa;
   }
   if (e.prochaineVenue) { T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(e.prochaineVenue.debut)} · ${heure(e.prochaineVenue.debut)}`); T("venue-detail", "Chariot réservé dans Nexudus"); }
   T("venue-kick", `Box ${e.box.nom} · Saint-Ouen`);
@@ -159,7 +164,7 @@ const J = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() + 
 const CR = [[6, 8], [8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20], [20, 22]];
 const C = CR.map(([a, b]) => `${a}h–${b}h`);
 const heureParis = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-const passe = (jj, cc) => jj === 0 && CR[cc][1] <= heureParis();                 // créneau d'aujourd'hui déjà terminé
+const passe = (jj, cc) => jj === 0 && CR[cc][0] <= heureParis();                 // créneau d'aujourd'hui déjà commencé : le matériel ne serait pas prêt
 const P = [
   { k: "cartons", n: "Cartons moyens", s: "2,50 € pièce", p: 2.5, q: 5 },
   { k: "ruban", n: "Ruban adhésif et marqueur", s: "4,90 €", p: 4.9, q: 1 },
@@ -174,7 +179,7 @@ function premierLibre() { if (passe(j, c)) { const i = CR.findIndex((_, k) => !p
 premierLibre();
 function rendre() {
   $("#jours").innerHTML = J.map((d, i) => `<button type="button" class="chip" aria-pressed="${i === j}" data-j="${i}"><span class="j">${d.j}</span><span class="d">${d.n}</span></button>`).join("");
-  $("#creneaux").innerHTML = C.map((t, i) => `<button type="button" class="chip" aria-pressed="${i === c}" data-c="${i}"${passe(j, i) ? ' disabled title="Créneau passé"' : ""}>${t}</button>`).join("");
+  $("#creneaux").innerHTML = C.map((t, i) => `<button type="button" class="chip" aria-pressed="${i === c}" data-c="${i}"${passe(j, i) ? ' disabled title="Créneau déjà commencé"' : ""}>${t}</button>`).join("");
   // Produits à quantité : compteur. Chariot, quai, utilitaire : un seul par venue, bouton bascule.
   $("#produits").innerHTML = P.map((x, i) => `<div class="prod gl"><div style="flex:1"><b>${x.n}</b><div class="mute" style="font-size:13.5px;margin-top:3px">${x.s}</div></div><div class="act">${x.un
     ? `<button type="button" class="ajout bascule-a" aria-pressed="${!!x.q}" data-t1="${i}">${x.q ? "Ajouté ✓" : "Ajouter"}</button>`
@@ -345,7 +350,7 @@ function rendrePassages() {
   let l = PASSAGES.slice(0, 8), exemple = false;
   if (!l.length && E && E.demo) { exemple = true; l = [3, 11, 26].map(j => new Date(Date.now() - j * 864e5 - 5 * 3600e3).toISOString()); }
   el.innerHTML = l.length ? l.map(d => `<li><span class="pp"></span><span><b>${quandDit(d)}</b><small class="mute">${jour(d)} · ouverture du box ${sur(E ? E.box.nom : "")}${exemple ? " · exemple" : ""}</small></span></li>`).join("")
-    : `<li class="vide"><span>Aucun passage pour l'instant. Ils s'affichent ici dès que vous ouvrez votre box.</span></li>`;
+    : `<li class="vide"><span>Vos passages s'afficheront ici.</span></li>`;
 }
 
 // ---------- Prélèvement automatique (SEPA, simulé) ----------
@@ -362,6 +367,8 @@ async function chargerPaiement() {
 function ouvrirSepa() {
   $("#sepa-retour").innerHTML = ""; $("#sepa-accord").checked = false; $("#sepa-iban").value = "";
   $("#sepa-titulaire").value = (E && E.client.nom) || "";
+  const dues = E ? E.factures.filter(f => !f.payee && f.du > 0) : [];
+  $("#sepa-du").hidden = !dues.length; if (dues.length) $("#sepa-du").textContent = $("#du-note").textContent;
   $("#modale-sepa").showModal(); $("#sepa-iban").focus();
 }
 $("#moyen-modifier").addEventListener("click", ouvrirSepa);

@@ -111,7 +111,7 @@ async function venue(env, id, d) {
   const cr = CRENEAUX[Number(d.creneau)];
   if (!jour || !cr) throw Object.assign(new Error("Choisissez un jour et un créneau."), { public: true });
   const debut = parisVersUtc(jour, cr[0]), fin = parisVersUtc(jour, cr[1]);
-  if (fin <= new Date()) throw Object.assign(new Error("Ce créneau est déjà passé. Choisissez-en un autre."), { public: true });
+  if (debut <= new Date()) throw Object.assign(new Error("Ce créneau a déjà commencé : le matériel ne pourrait pas être prêt. Choisissez le suivant."), { public: true });
   if (debut > new Date(Date.now() + 31 * 864e5)) throw Object.assign(new Error("Choisissez un créneau dans les 30 prochains jours."), { public: true });
   const q = d.articles || {};
   const faits = [], ratés = [];
@@ -366,7 +366,7 @@ const OUTILS_CLIENT = [
   { name: "lire_historique", description: "Historique complet du client dans Nexudus : contrats, assurance, factures, achats, réservations, passages, demandes.", input_schema: { type: "object", properties: {} } },
   { name: "ouvrir_box", description: "Ouvre le box du client et enregistre le passage dans Nexudus. Seulement si le client le demande explicitement.", input_schema: { type: "object", properties: {} } },
   { name: "preparer_venue", description: "Réserve une venue : vend les produits (facturés) et réserve chariot et quai sur le créneau. Seulement après un oui explicite sur le récapitulatif et le total.", input_schema: { type: "object", properties: {
-    jour: { type: "string", description: "AAAA-MM-JJ, aujourd'hui ou dans les 30 prochains jours" }, creneau: { type: "integer", enum: [0, 1, 2, 3, 4, 5, 6, 7], description: "0 = 6h-8h, 1 = 8h-10h, 2 = 10h-12h, 3 = 12h-14h, 4 = 14h-16h, 5 = 16h-18h, 6 = 18h-20h, 7 = 20h-22h (heure de Paris), pas un créneau déjà passé" },
+    jour: { type: "string", description: "AAAA-MM-JJ, aujourd'hui ou dans les 30 prochains jours" }, creneau: { type: "integer", enum: [0, 1, 2, 3, 4, 5, 6, 7], description: "0 = 6h-8h, 1 = 8h-10h, 2 = 10h-12h, 3 = 12h-14h, 4 = 14h-16h, 5 = 16h-18h, 6 = 18h-20h, 7 = 20h-22h (heure de Paris), pas un créneau déjà commencé ou passé" },
     articles: { type: "object", properties: { cartons: { type: "integer" }, ruban: { type: "integer" }, bulle: { type: "integer" }, van: { type: "integer" }, aide: { type: "integer" }, chariot: { type: "integer" }, quai: { type: "integer" } } } }, required: ["jour", "creneau", "articles"] } },
   { name: "demander_box_plus_grand", description: "Envoie à l'équipe (CRM Nexudus) la demande de passer au box plus grand libre. Après un oui explicite.", input_schema: { type: "object", properties: {} } },
   { name: "demander_assurance", description: "Envoie à l'équipe (CRM Nexudus) la demande de changer d'assurance. Après un oui explicite.", input_schema: { type: "object", properties: { assurance_id: { type: "integer" } }, required: ["assurance_id"] } },

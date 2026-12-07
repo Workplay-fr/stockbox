@@ -358,3 +358,7 @@ body.bloque{overflow:hidden}
 .accord{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:var(--mute);cursor:pointer}
 .accord input{width:20px;height:20px;margin-top:2px;accent-color:#F28C28;flex:none}
 @media (max-width:767.98px){.du{flex-wrap:wrap}.du .du-t{flex:1 1 0;min-width:0}.du .btn{flex:1 0 100%;justify-content:center}}
+.du{flex-wrap:wrap}
+.du-note{flex:1 0 100%;margin:-6px 0 0;text-align:right;font-size:13.5px;color:var(--mute)}
+.sepa-du{margin:0;padding:10px 12px;border-radius:12px;background:rgba(242,140,40,.1);border:1px solid rgba(242,140,40,.3);font-size:14px}
+@media (max-width:767.98px){.du-note{padding-left:0;margin:0;text-align:center}}
