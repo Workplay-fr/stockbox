@@ -348,3 +348,12 @@ body.bloque{overflow:hidden}
 .urg-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,138,122,.2);flex:none}
 .urg-ico svg{width:18px;height:18px;fill:none;stroke:#FFB4A8;stroke-width:1.8;stroke-linejoin:round}
 .bascule-a[aria-pressed=true]{background:rgba(110,231,183,.16);border-color:rgba(110,231,183,.5);color:#C8F7E1}
+/* Prélèvement SEPA */
+.badge.prevu{background:rgba(110,231,183,.14);color:#C8F7E1;border:1px solid rgba(110,231,183,.35)}
+.du.prevu{border-color:rgba(110,231,183,.4);background:linear-gradient(160deg,rgba(110,231,183,.12),rgba(110,231,183,.03)),rgba(6,34,27,.8)}
+.du.prevu .du-ico{background:rgba(110,231,183,.16)}.du.prevu .du-ico svg{stroke:#9EF0C9}
+#modale-sepa{max-width:520px}
+#modale-sepa form{padding:24px;display:flex;flex-direction:column;gap:14px}
+#sepa-iban{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
+.accord{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:var(--mute);cursor:pointer}
+.accord input{width:20px;height:20px;margin-top:2px;accent-color:#F28C28;flex:none}

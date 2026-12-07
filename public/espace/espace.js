@@ -98,11 +98,18 @@ function remplir(e) {
   T("passage", e.dernierPassage ? quandDit(e.dernierPassage) : "Aucun pour l'instant");
   T("passage-detail", e.dernierPassage ? "Enregistré dans Nexudus" : "Vos passages s'afficheront ici");
   T("echeance", e.contrat.prochaineEcheance ? `${eur(mensuel)} · ${jour(e.contrat.prochaineEcheance)}` : eur(mensuel));
-  T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : e.moyen ? "Prélèvement automatique" : "Aucun moyen de paiement");
+  T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : e.moyen ? (e.moyen.sepa ? `Prélèvement SEPA •••• ${e.moyen.fin}` : "Prélèvement automatique") : "Prélèvement pas encore en place");
   // Factures à régler : une seule source, Nexudus (montant dû de chaque facture).
   const dues = e.factures.filter(f => !f.payee && f.du > 0), du = dues.reduce((a, f) => a + f.du, 0);
   $("#bandeau-du").hidden = !dues.length;
-  if (dues.length) { T("du-texte", `${dues.length} facture${dues.length > 1 ? "s" : ""} à régler · ${eur(du)}`); $("#du-payer").href = lienPayer(e, dues[0]); }
+  const sepa = e.moyen && e.moyen.sepa;
+  $("#bandeau-du").classList.toggle("prevu", !!sepa);
+  if (dues.length) {
+    T("du-texte", sepa ? `${dues.length} facture${dues.length > 1 ? "s" : ""} · ${eur(du)} · prélevée${dues.length > 1 ? "s" : ""} le ${jourMois(datePrelevement(dues[0]))}` : `${dues.length} facture${dues.length > 1 ? "s" : ""} à régler · ${eur(du)}`);
+    const a = $("#du-payer");
+    if (sepa) { a.textContent = "Voir"; a.href = "#paiements"; a.removeAttribute("target"); a.className = "btn btn-v petit"; }
+    else { a.textContent = "Payer"; a.href = lienPayer(e, dues[0]); a.target = "_blank"; a.className = "btn btn-tg petit"; }
+  }
   if (e.prochaineVenue) { T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(e.prochaineVenue.debut)} · ${heure(e.prochaineVenue.debut)}`); T("venue-detail", "Chariot réservé dans Nexudus"); }
   T("venue-kick", `Box ${e.box.nom} · Saint-Ouen`);
   T("initiale", (e.client.prenom || "·").slice(0, 1).toUpperCase());
@@ -122,11 +129,13 @@ function remplir(e) {
   } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
-  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : "due"}">${f.payee ? "Payée" : f.du > 0 ? `À régler · ${eur(f.du)}` : "À payer"}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">Télécharger</a>${!f.payee && f.du > 0 ? `<a class="btn btn-tg petit" href="${lienPayer(e, f)}" target="_blank" rel="noopener">Payer</a>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
+  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : sepa ? "prevu" : "due"}">${f.payee ? "Payée" : f.du > 0 ? (sepa ? `Prélèvement le ${jourMois(datePrelevement(f))}` : `À régler · ${eur(f.du)}`) : "À payer"}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">Télécharger</a>${!f.payee && f.du > 0 && !sepa ? `<a class="btn btn-tg petit" href="${lienPayer(e, f)}" target="_blank" rel="noopener">Payer</a>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
   T("cp-texte", `Votre préavis est de ${e.contrat.preavisJours} jours. La demande part dans le helpdesk Nexudus de l'équipe StockBox, qui vous confirme la date et le rendez-vous de restitution. Vous la suivez dans Aide, rubrique Mes demandes.`);
 }
 
 // Paiement d'une facture : page Factures du portail membre Nexudus (paiement en ligne).
+// Prélèvement : à l'échéance de la facture, ou le lendemain si elle est déjà passée.
+const datePrelevement = f => { const d = new Date(f.echeance || Date.now()); return d > new Date() ? d : new Date(Date.now() + 864e5); };
 const lienPayer = (e, f) => `${e.portailFactures}?facture=${encodeURIComponent(f.numero)}`;
 
 async function charger() {
@@ -339,30 +348,36 @@ function rendrePassages() {
     : `<li class="vide"><span>Aucun passage pour l'instant. Ils s'affichent ici dès que vous ouvrez votre box.</span></li>`;
 }
 
-// ---------- Moyen de paiement ----------
-let PORTAIL = null, attenteRetour = false;
-async function chargerPaiement() {
-  try {
-    const r = await fetch("/api/espace?paiement"); const d = await r.json();
-    if (!d.ok) throw new Error(d.erreur);
-    PORTAIL = d.portail;
-    const m = d.moyen;
-    T("moyen", m ? `${m.type}${m.fin ? " •••• " + m.fin : ""}` : "Aucun");
-    T("moyen-d", m ? "Utilisé pour le prélèvement de chaque échéance" : "Ajoutez une carte ou un mandat SEPA pour le prélèvement automatique");
-    $("#moyen-modifier").textContent = m ? "Modifier" : "Ajouter";
-  } catch (er) { T("moyen", "Indisponible"); T("moyen-d", er.message || "Nexudus ne répond pas pour le moment."); }
+// ---------- Prélèvement automatique (SEPA, simulé) ----------
+// Le mandat signé ici est rangé dans le dossier client Nexudus ; l'IBAN complet n'est jamais conservé.
+function rendreMoyen(m) {
+  T("moyen", m ? `${m.type}${m.fin ? " •••• " + m.fin : ""}` : "Pas encore en place");
+  T("moyen-d", m ? (m.sepa ? `Mandat ${m.rum || ""} signé le ${jour(m.signe)}${m.titulaire ? " · " + m.titulaire : ""}` : "Utilisé à chaque échéance") : "Mettez en place le prélèvement : vos échéances seront réglées sans y penser");
+  $("#moyen-modifier").textContent = m ? "Changer de compte" : "Mettre en place";
 }
-$("#moyen-modifier").addEventListener("click", async () => {
-  if (!PORTAIL) await chargerPaiement();
-  if (!PORTAIL) return;
-  $("#mp-onglet").href = PORTAIL.url;
-  if (PORTAIL.integrable) { $("#mp-cadre").src = PORTAIL.url; $("#modale-paiement").showModal(); }
-  else { attenteRetour = true; open(PORTAIL.url, "_blank", "noopener"); }
+async function chargerPaiement() {
+  try { const r = await fetch("/api/espace?paiement"); const d = await r.json(); if (!d.ok) throw new Error(d.erreur); rendreMoyen(d.moyen); }
+  catch (er) { T("moyen", "Indisponible"); T("moyen-d", er.message || "Nexudus ne répond pas pour le moment."); }
+}
+function ouvrirSepa() {
+  $("#sepa-retour").innerHTML = ""; $("#sepa-accord").checked = false; $("#sepa-iban").value = "";
+  $("#sepa-titulaire").value = (E && E.client.nom) || "";
+  $("#modale-sepa").showModal(); $("#sepa-iban").focus();
+}
+$("#moyen-modifier").addEventListener("click", ouvrirSepa);
+document.querySelectorAll("#modale-sepa [data-fermer]").forEach(b => b.addEventListener("click", () => $("#modale-sepa").close()));
+$("#sepa-iban").addEventListener("input", e => { const i = e.target, v = i.value.replace(/\s+/g, "").toUpperCase(); i.value = v.replace(/(.{4})/g, "$1 ").trim(); });
+$("#form-sepa").addEventListener("submit", async e => {
+  e.preventDefault();
+  const b = $("#sepa-signer"); b.disabled = true; b.textContent = "Signature…";
+  try {
+    const d = await api({ action: "sepa", titulaire: $("#sepa-titulaire").value, iban: $("#sepa-iban").value, accord: $("#sepa-accord").checked });
+    rendreMoyen(d.moyen); if (E) { E.moyen = d.moyen; remplir(E); }
+    dossT = 0; $("#modale-sepa").close();
+    $("#moyen-retour").innerHTML = OK("Prélèvement en place. Le mandat est rangé dans votre dossier Nexudus et votre portail membre.");
+  } catch (er) { $("#sepa-retour").innerHTML = KO(er.message); }
+  b.disabled = false; b.textContent = "Signer le mandat";
 });
-$("#mp-x").addEventListener("click", () => $("#modale-paiement").close());
-$("#modale-paiement").addEventListener("close", () => { $("#mp-cadre").src = "about:blank"; chargerPaiement(); });
-$("#mp-onglet").addEventListener("click", () => { attenteRetour = true; $("#modale-paiement").close(); });
-addEventListener("focus", () => { if (attenteRetour) { attenteRetour = false; chargerPaiement(); } });
 
 // ---------- Atlas (connaît le compte, agit dans Nexudus) ----------
 const HIST = [];

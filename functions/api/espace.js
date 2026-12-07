@@ -6,7 +6,7 @@
 //   POST { action: "demande" }  → carte dans le CRM (agrandir le box, ajuster l'assurance)
 //   POST { action: "preavis" }  → date de fin posée sur le contrat (sur le client de démo : carte CRM seulement)
 import { qui } from "../../lib/client.js";
-import { dossier, ranger } from "../../lib/dossier.js";
+import { dossier, ranger, lireMandat, ibanValide, signerMandat } from "../../lib/dossier.js";
 import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } from "../../lib/nexudus.js";
 
 const RESPONSABLE = 1417540719;                                     // Matthias Cohen-Hadria
@@ -256,6 +256,9 @@ async function fichier(env, id, fid) {
 // ---------- Moyen de paiement : type et 4 derniers chiffres seulement, lus dans Nexudus ----------
 const FOURNISSEURS = { 2: "Carte bancaire", 11: "Compte bancaire (ACH)", 12: "Prélèvement SEPA", 13: "Prélèvement Bacs" };
 async function moyenPaiement(env, id) {
+  // Prélèvement SEPA signé depuis l'espace : le mandat le plus récent du dossier client fait foi.
+  const mandat = lireMandat((await dossier(env, id).catch(() => [])).find(f => f.type === "mandat"));
+  if (mandat) return { type: "Prélèvement SEPA", fin: mandat.fin, rum: mandat.rum, titulaire: mandat.titulaire, signe: mandat.signe, sepa: true };
   const l = await liste(env, "/billing/coworkerpaymentmethods", `CoworkerPaymentMethod_Coworker=${id.client}`, 1).catch(() => []);
   const m = l.filter(x => Number(x.CoworkerId) === id.client && Number(x.BusinessId) === CFG.business).sort((a, b) => String(b.UpdatedOn).localeCompare(String(a.UpdatedOn)))[0];
   if (m) return { type: FOURNISSEURS[Number(m.RegularPaymentProvider)] || "Moyen enregistré", fin: fin4(m.CardNumber) || fin4(m.MandateId) };
@@ -464,6 +467,14 @@ async function agir(env, id, d) {
     });
     const [jj, mm, aaaa] = finFr.split("/");
     return { fin: `${aaaa}-${mm}-${jj}T12:00:00Z` };
+  }
+  if (d.action === "sepa") {
+    const titulaire = String(d.titulaire || "").replace(/[\u0000-\u001f·]/g, " ").trim().slice(0, 70);
+    const iban = ibanValide(d.iban);
+    if (titulaire.length < 2) throw pub(400, "Indiquez le titulaire du compte.");
+    if (!iban) throw pub(400, "Cet IBAN n'est pas valide. Vérifiez-le sur votre RIB.");
+    if (d.accord !== true) throw pub(400, "Cochez l'autorisation de prélèvement pour signer le mandat.");
+    return { moyen: { ...(await signerMandat(env, id, titulaire, iban)), sepa: true } };
   }
   if (d.action === "compte") {
     const c = await lire(env, `/spaces/coworkers/${id.client}`);
