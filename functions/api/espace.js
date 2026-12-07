@@ -6,7 +6,7 @@
 //   POST { action: "demande" }  → carte dans le CRM (agrandir le box, ajuster l'assurance)
 //   POST { action: "preavis" }  → date de fin posée sur le contrat (sur le client de démo : carte CRM seulement)
 import { qui } from "../../lib/client.js";
-import { lister as listerInv, ajouter as ajouterInv, retirer as retirerInv } from "../../lib/inventaire.js";
+import { lister as listerInv, ajouter as ajouterInv, retirer as retirerInv, photo as photoInv } from "../../lib/inventaire.js";
 import { dossier, ranger, lireMandat, ibanValide, signerMandat } from "../../lib/dossier.js";
 import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } from "../../lib/nexudus.js";
 
@@ -345,6 +345,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
       return new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     } catch (e) { console.error("document", e.message); return err(502, "Document indisponible pour le moment."); }
   }
+  if (q.has("photo")) {
+    try {
+      const b = await boxDuContrat(env, id), r = await photoInv(env, b.boxId, Number(q.get("photo")));
+      if (!r) return new Response("", { status: 404 });
+      return new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "private, max-age=3600" } });
+    } catch (e) { console.error("photo", e.message); return new Response("", { status: 404 }); }
+  }
   if (q.has("inventaire")) {
     try { const b = await boxDuContrat(env, id); return json(200, { ok: true, box: b.nom, objets: await listerInv(env, b.boxId) }); }
     catch (e) { console.error("inventaire", e.message); return err(502, "Nexudus ne répond pas pour le moment.", e.message); }
@@ -488,7 +495,10 @@ async function agir(env, id, d) {
     if (nom.length < 2) throw pub(400, "Indiquez l'objet à ajouter.");
     const b = await boxDuContrat(env, id);
     if ((await listerInv(env, b.boxId)).length >= 40) throw pub(400, "L'inventaire de ce box compte déjà 40 objets.");
-    return { objet: await ajouterInv(env, id, b.boxId, b.nom, nom) };
+    const v = d.valeur === "" || d.valeur == null ? null : Math.round(Number(String(d.valeur).replace(",", ".")));
+    if (v != null && !(v >= 0 && v <= 1e6)) throw pub(400, "Indiquez une valeur estimée en euros, sans décimales.");
+    const ph = typeof d.photo === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 900e3 ? d.photo : null;
+    return { objet: await ajouterInv(env, id, b.boxId, b.nom, nom, v, ph) };
   }
   if (d.action === "inventaire-retrait") {
     const b = await boxDuContrat(env, id);

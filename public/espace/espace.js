@@ -1,7 +1,7 @@
 // Espace client StockBox : tout est lu et écrit dans Nexudus via /api/espace (voir functions/api/espace.js).
 const $ = s => document.querySelector(s);
 const T = (k, v) => document.querySelectorAll(`[data-t="${k}"]`).forEach(e => { e.textContent = v; });
-const eur = v => (Number.isInteger(v) ? v : v.toFixed(2).replace(".", ",")) + " €";
+const eur = v => (Number.isInteger(v) ? v.toLocaleString("fr-FR") : v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " €";
 const jour = d => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 const heure = d => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", "h");
 const quandDit = d => { const x = new Date(d), j = Math.floor((Date.now() - x) / 864e5); return (j < 1 && new Date().toDateString() === x.toDateString() ? "Aujourd'hui" : j < 2 ? "Hier" : x.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }).replace(/^./, c => c.toUpperCase())) + " " + heure(d); };
@@ -252,19 +252,46 @@ const echapH = v => String(v).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;
 function inventaire() {
   const z = $("#inventaire");
   if (INV === null) { z.innerHTML = `<span class="mute inv-vide">Chargement…</span>`; return; }
-  z.innerHTML = INV.length ? INV.map(o => `<button type="button" class="inv-o" data-o="${o.id}" title="Retirer ${echapH(o.nom)}" aria-label="Retirer ${echapH(o.nom)}">${echapH(o.nom)}<span aria-hidden="true">×</span></button>`).join("")
+  z.innerHTML = INV.length ? INV.map(o => `<button type="button" class="inv-o${o.photo ? " a-photo" : ""}" data-o="${o.id}" title="Retirer ${echapH(o.nom)}" aria-label="Retirer ${echapH(o.nom)}">${o.photo ? `<img src="${o.apercu || `/api/espace?photo=${o.id}&v=${encodeURIComponent(o.maj || "")}`}" alt="" loading="lazy" onerror="this.remove()">` : ""}<b>${echapH(o.nom)}</b>${o.valeur != null ? `<small>${eur(o.valeur)}</small>` : ""}<span class="x" aria-hidden="true">×</span></button>`).join("")
     : `<span class="mute inv-vide">Notez ce que vous rangez : vous le retrouverez ici, et l'équipe aussi.</span>`;
+  // Total déclaré, comparé au plafond de l'assurance quand il est connu.
+  const tot = INV.reduce((t, o) => t + (o.valeur || 0), 0), t = $("#inv-total");
+  const plafond = E && E.assurance ? Number(String(E.assurance.nom).replace(/\s|\u202f|\u00a0/g, "").match(/(\d{4,})/)?.[1]) || null : null;
+  t.hidden = !tot;
+  if (tot) { t.innerHTML = `Valeur déclarée : ${eur(tot)}` + (plafond ? (tot > plafond ? ` · au-delà de votre assurance (${eur(plafond)}), <a href="#assurance">ajuster mon assurance</a>` : ` · couverte par votre assurance jusqu'à ${eur(plafond)}`) : E && !E.assurance ? ` · <a href="#assurance">aucune assurance sur ce box</a>` : ""); t.classList.toggle("alerte", !!plafond && tot > plafond); }
 }
+// Photo réduite sur l'appareil (1200 px, JPEG) avant l'envoi.
+let PHOTO = null;
+function reduire(f) {
+  return new Promise((ok, ko) => {
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { const k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", .8)); };
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error("Cette image ne peut pas être lue.")); };
+    im.src = u;
+  });
+}
+$("#inv-fichier").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { PHOTO = await reduire(f); const a = $("#inv-apercu"); a.src = PHOTO; a.hidden = false; $(".inv-photo").classList.add("pris"); $("#inv-retour").innerHTML = ""; }
+  catch (er) { PHOTO = null; $("#inv-retour").innerHTML = KO(er.message); }
+});
+$("#inv-valeur").addEventListener("input", e => { e.target.value = e.target.value.replace(/[^\d]/g, ""); });
 async function chargerInventaire() {
-  try { const r = await fetch("/api/espace?inventaire"); const d = await r.json(); if (!d.ok) throw new Error(d.erreur); INV = d.objets; inventaire(); }
+  try { const r = await fetch("/api/espace?inventaire"); const d = await r.json(); if (!d.ok) throw new Error(d.erreur); INV = d.objets; inventaire(); const t = setInterval(() => { if (E) { clearInterval(t); inventaire(); } }, 300); }
   catch (er) { $("#inventaire").innerHTML = `<span class="mute inv-vide">Inventaire indisponible : ${echapH(er.message || "Nexudus ne répond pas.")}</span>`; }
 }
 $("#inv-form").addEventListener("submit", async e => {
   e.preventDefault(); const i = $("#inv-objet"), v = i.value.trim(); if (!v || INV === null) return;
-  const btn = $("#inv-form .ajout"); btn.disabled = true; i.disabled = true;
-  try { const d = await api({ action: "inventaire-ajout", nom: v }); INV.push(d.objet); i.value = ""; inventaire(); $("#inv-retour").innerHTML = ""; }
+  const btn = $("#inv-form .ajout"); btn.disabled = true; i.disabled = true; btn.textContent = PHOTO ? "Envoi…" : "Ajout…";
+  try {
+    const d = await api({ action: "inventaire-ajout", nom: v, valeur: $("#inv-valeur").value, photo: PHOTO });
+    if (d.objet.photo) d.objet.apercu = PHOTO;
+    INV.push(d.objet); i.value = ""; $("#inv-valeur").value = ""; PHOTO = null; $("#inv-fichier").value = ""; $("#inv-apercu").hidden = true; $(".inv-photo").classList.remove("pris");
+    inventaire();
+    $("#inv-retour").innerHTML = d.objet.photoRefusee ? KO("Objet ajouté, mais Nexudus n'a pas accepté la photo.") : "";
+  }
   catch (er) { $("#inv-retour").innerHTML = KO(er.message); }
-  btn.disabled = false; i.disabled = false; i.focus();
+  btn.disabled = false; i.disabled = false; btn.textContent = "Ajouter"; i.focus();
 });
 $("#inventaire").addEventListener("click", async e => {
   const s = e.target.closest("[data-o]"); if (!s) return;
