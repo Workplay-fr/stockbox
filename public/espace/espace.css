@@ -357,3 +357,4 @@ body.bloque{overflow:hidden}
 #sepa-iban{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
 .accord{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:var(--mute);cursor:pointer}
 .accord input{width:20px;height:20px;margin-top:2px;accent-color:#F28C28;flex:none}
+@media (max-width:767.98px){.du{flex-wrap:wrap}.du .du-t{flex:1 1 0;min-width:0}.du .btn{flex:1 0 100%;justify-content:center}}

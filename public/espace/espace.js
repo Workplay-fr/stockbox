@@ -108,7 +108,8 @@ function remplir(e) {
     T("du-texte", sepa ? `${dues.length} facture${dues.length > 1 ? "s" : ""} · ${eur(du)} · prélevée${dues.length > 1 ? "s" : ""} le ${jourMois(datePrelevement(dues[0]))}` : `${dues.length} facture${dues.length > 1 ? "s" : ""} à régler · ${eur(du)}`);
     const a = $("#du-payer");
     if (sepa) { a.textContent = "Voir"; a.href = "#paiements"; a.removeAttribute("target"); a.className = "btn btn-v petit"; }
-    else { a.textContent = "Payer"; a.href = lienPayer(e, dues[0]); a.target = "_blank"; a.className = "btn btn-tg petit"; }
+    else { a.textContent = "Activer le prélèvement"; a.href = "#paiements"; a.removeAttribute("target"); a.dataset.sepa = "1"; a.className = "btn btn-tg petit"; }
+    if (sepa) delete a.dataset.sepa;
   }
   if (e.prochaineVenue) { T("venue-sur", "Votre prochaine venue"); T("venue-titre", `${jour(e.prochaineVenue.debut)} · ${heure(e.prochaineVenue.debut)}`); T("venue-detail", "Chariot réservé dans Nexudus"); }
   T("venue-kick", `Box ${e.box.nom} · Saint-Ouen`);
@@ -129,14 +130,13 @@ function remplir(e) {
   } else { T("plus-texte", "Aucun box plus grand n'est libre pour l'instant. Atlas peut vous prévenir dès qu'il y en a un."); $("#agrandir").hidden = true; }
   T("assur-texte", e.assurance ? `Votre contrat inclut ${e.assurance.nom} (${eur(e.assurance.prix)} par mois). Vous pouvez demander une couverture différente.` : "Vos biens ne sont pas couverts par l'assurance StockBox. Choisissez une couverture, l'équipe l'ajoute à votre contrat.");
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${a.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "Jusqu'à ")} · ${eur(a.prix)}/mois</button>`).join("");
-  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : sepa ? "prevu" : "due"}">${f.payee ? "Payée" : f.du > 0 ? (sepa ? `Prélèvement le ${jourMois(datePrelevement(f))}` : `À régler · ${eur(f.du)}`) : "À payer"}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">Télécharger</a>${!f.payee && f.du > 0 && !sepa ? `<a class="btn btn-tg petit" href="${lienPayer(e, f)}" target="_blank" rel="noopener">Payer</a>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
+  $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : sepa ? "prevu" : "due"}">${f.payee ? "Payée" : f.du > 0 ? (sepa ? `Prélèvement le ${jourMois(datePrelevement(f))}` : `À régler · ${eur(f.du)}`) : "À payer"}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">Télécharger</a>${!f.payee && f.du > 0 && !sepa ? `<button class="btn btn-tg petit" type="button" data-sepa="1">Régler par prélèvement</button>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">Pas encore de facture.</p>`;
   T("cp-texte", `Votre préavis est de ${e.contrat.preavisJours} jours. La demande part dans le helpdesk Nexudus de l'équipe StockBox, qui vous confirme la date et le rendez-vous de restitution. Vous la suivez dans Aide, rubrique Mes demandes.`);
 }
 
 // Paiement d'une facture : page Factures du portail membre Nexudus (paiement en ligne).
 // Prélèvement : à l'échéance de la facture, ou le lendemain si elle est déjà passée.
 const datePrelevement = f => { const d = new Date(f.echeance || Date.now()); return d > new Date() ? d : new Date(Date.now() + 864e5); };
-const lienPayer = (e, f) => `${e.portailFactures}?facture=${encodeURIComponent(f.numero)}`;
 
 async function charger() {
   try { remplir(await api()); }
@@ -365,6 +365,12 @@ function ouvrirSepa() {
   $("#modale-sepa").showModal(); $("#sepa-iban").focus();
 }
 $("#moyen-modifier").addEventListener("click", ouvrirSepa);
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-sepa]"); if (!b) return;
+  ev.preventDefault();
+  if (location.hash !== "#paiements") location.hash = "#paiements";
+  setTimeout(ouvrirSepa, 220);
+});
 document.querySelectorAll("#modale-sepa [data-fermer]").forEach(b => b.addEventListener("click", () => $("#modale-sepa").close()));
 $("#sepa-iban").addEventListener("input", e => { const i = e.target, v = i.value.replace(/\s+/g, "").toUpperCase(); i.value = v.replace(/(.{4})/g, "$1 ").trim(); });
 $("#form-sepa").addEventListener("submit", async e => {
