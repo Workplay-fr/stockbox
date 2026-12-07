@@ -301,35 +301,42 @@ $("#inventaire").addEventListener("click", async e => {
 });
 inventaire(); chargerInventaire();
 
-// ---------- Annonces de l'équipe (Flow > Annonces) ----------
+// ---------- Annonces de l'équipe (Flow > Annonces) : bandeau défilant en bas de l'écran ----------
 const VUES = "sb-annonces-masquees";
 const masquees = () => { try { return JSON.parse(localStorage.getItem(VUES)) || []; } catch { return []; } };
 let ANN = [];
+const lienAnnonce = a => {
+  let href = a.bouton && a.bouton.url, ext = true;
+  try { const u = new URL(href, location.href); if (u.origin === location.origin && u.pathname.replace(/\/$/, "") === "/espace") { href = u.hash || "#box"; ext = false; } } catch {}
+  return { href, ext };
+};
 function rendreAnnonces() {
-  const l = ANN.filter(a => !masquees().includes(a.id));
-  $("#annonces").innerHTML = l.map(a => {
-    let href = a.bouton && a.bouton.url, ext = true;
-    try { const u = new URL(href, location.href); if (u.origin === location.origin && u.pathname.replace(/\/$/, "") === "/espace") { href = u.hash || "#box"; ext = false; } } catch {}
-    const long = a.texte.length > 150;
-    return `<article class="annonce gl${long ? " replie" : ""}" data-annonce="${a.id}">
-      <span class="an-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></span>
-      <div class="an-tx">
-        <div class="an-meta">Annonce<span class="an-lg"> de l'équipe StockBox</span>${a.depuis ? " · " + jourMois(a.depuis) : ""}</div>
-        <h2>${sur(a.titre)}</h2>
-        ${a.texte ? `<p>${sur(a.texte)}</p>${long ? `<button type="button" class="an-plus" data-an-plus>Lire la suite</button>` : ""}` : ""}
-        ${a.bouton ? `<div class="an-act"><a class="btn btn-v petit an-btn" href="${sur(href)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${sur(a.bouton.label)}</a></div>` : ""}
-      </div>
-      <button type="button" class="an-x" data-an-x="${a.id}" aria-label="Masquer cette annonce">×</button>
-    </article>`; }).join("");
+  const l = ANN.filter(a => !masquees().includes(a.id)), t = $("#ticker");
+  t.hidden = !l.length; document.body.classList.toggle("a-ticker", !!l.length);
+  if (!l.length) return;
+  const un = l.map(a => `<span class="tk-item" data-an="${a.id}"><b>${sur(a.titre)}</b>${a.texte ? `<span>${sur(a.texte)}</span>` : ""}${a.bouton ? `<em>${sur(a.bouton.label)} ›</em>` : ""}</span>`).join('<i class="tk-sep" aria-hidden="true">✦</i>');
+  // Deux copies à la suite : la piste glisse d'une copie et reboucle sans à-coup.
+  $("#tk-piste").innerHTML = `<span class="tk-copie">${un}<i class="tk-sep" aria-hidden="true">✦</i></span><span class="tk-copie" aria-hidden="true">${un}<i class="tk-sep" aria-hidden="true">✦</i></span>`;
+  $("#tk-fil").setAttribute("aria-label", "Annonce : " + l.map(a => a.titre).join(" ; ") + ". Lire la suite");
+  requestAnimationFrame(() => { const w = $("#tk-piste .tk-copie").offsetWidth; $("#tk-piste").style.setProperty("--duree", Math.max(18, w / 55) + "s"); });
 }
+function ouvrirAnnonce(id) {
+  const a = ANN.find(x => x.id === id) || ANN.find(x => !masquees().includes(x.id)); if (!a) return;
+  const { href, ext } = lienAnnonce(a);
+  $("#ad-corps").innerHTML = `<div class="fl"><span class="an-meta">Annonce<span class="an-lg"> de l'équipe StockBox</span>${a.depuis ? " · " + jourMois(a.depuis) : ""}</span><button type="button" class="atlas-x" data-fermer-an aria-label="Fermer">×</button></div>
+    <h2 id="ad-titre">${sur(a.titre)}</h2>${a.texte ? `<p>${sur(a.texte)}</p>` : ""}
+    <div class="ad-act">${a.bouton ? `<a class="btn btn-tg" href="${sur(href)}"${ext ? ' target="_blank" rel="noopener"' : ""} data-fermer-an>${sur(a.bouton.label)}</a>` : ""}<button type="button" class="btn btn-v" data-masquer-an="${a.id}">Ne plus afficher</button></div>`;
+  $("#annonce-d").showModal();
+}
+function masquer(id) { try { localStorage.setItem(VUES, JSON.stringify([...masquees(), id].slice(-30))); } catch {} rendreAnnonces(); }
 async function chargerAnnonces() {
   try { const r = await fetch("/api/espace?annonces"); const d = await r.json(); if (d.ok) { ANN = d.annonces || []; rendreAnnonces(); } } catch {}
 }
-$("#annonces").addEventListener("click", e => {
-  const x = e.target.closest("[data-an-x]");
-  if (x) { const id = +x.dataset.anX; try { localStorage.setItem(VUES, JSON.stringify([...masquees(), id].slice(-30))); } catch {} const c = x.closest(".annonce"); c.classList.add("part"); setTimeout(rendreAnnonces, 180); return; }
-  const p = e.target.closest("[data-an-plus]");
-  if (p) { const c = p.closest(".annonce"); c.classList.remove("replie"); p.remove(); }
+$("#tk-fil").addEventListener("click", e => { const i = e.target.closest("[data-an]"); ouvrirAnnonce(i ? +i.dataset.an : null); });
+$("#tk-x").addEventListener("click", () => ANN.filter(a => !masquees().includes(a.id)).forEach(a => masquer(a.id)));
+$("#annonce-d").addEventListener("click", e => {
+  if (e.target === $("#annonce-d") || e.target.closest("[data-fermer-an]")) $("#annonce-d").close();
+  const m = e.target.closest("[data-masquer-an]"); if (m) { masquer(+m.dataset.masquerAn); $("#annonce-d").close(); }
 });
 chargerAnnonces();
 
