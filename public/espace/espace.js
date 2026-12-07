@@ -96,7 +96,7 @@ function remplir(e) {
   T("maj", "à " + heure(e.maj));
   T("assurance-pill", e.assurance ? `Assuré · ${e.assurance.nom.replace(/^Assurance contenu\s*[—-]\s*/i, "")}` : "Sans assurance StockBox");
   T("passage", e.dernierPassage ? quandDit(e.dernierPassage) : "Aucun pour l'instant");
-  T("passage-detail", e.dernierPassage ? "Enregistré dans Nexudus" : "Ouvrez votre box pour en créer un");
+  T("passage-detail", e.dernierPassage ? "Enregistré dans Nexudus" : "Vos passages s'afficheront ici");
   T("echeance", e.contrat.prochaineEcheance ? `${eur(mensuel)} · ${jour(e.contrat.prochaineEcheance)}` : eur(mensuel));
   T("echeance-detail", e.contrat.fin ? `Fin du contrat le ${jour(e.contrat.fin)}` : e.moyen ? "Prélèvement automatique" : "Aucun moyen de paiement");
   // Factures à régler : une seule source, Nexudus (montant dû de chaque facture).
@@ -156,8 +156,8 @@ const P = [
   { k: "ruban", n: "Ruban adhésif et marqueur", s: "4,90 €", p: 4.9, q: 1 },
   { k: "bulle", n: "Papier bulle, 10 m", s: "7,90 €", p: 7.9, q: 0 },
   { k: "chariot", n: "Chariot et diable", s: "Offert, réservé à votre nom", p: 0, q: 1, un: 1 },
-  { k: "quai", n: "Quai de chargement", s: "Offert, 30 minutes réservées", p: 0, q: 0, un: 1 },
-  { k: "van", n: "Utilitaire 12 m³", s: "39 € les 3 heures", p: 39, q: 0, un: 1 },
+  { k: "quai", n: "Quai de chargement", s: "Offert, 30 minutes au début du créneau", p: 0, q: 0, un: 1 },
+  { k: "van", n: "Utilitaire 12 m³", s: "39 € les 3 heures, dès le début du créneau", p: 39, q: 0, un: 1 },
   { k: "aide", n: "Aide au chargement", s: "35 € l’heure, un agent vous aide", p: 35, q: 0 },
 ];
 let j = 0, c = 0;
@@ -166,11 +166,14 @@ premierLibre();
 function rendre() {
   $("#jours").innerHTML = J.map((d, i) => `<button type="button" class="chip" aria-pressed="${i === j}" data-j="${i}"><span class="j">${d.j}</span><span class="d">${d.n}</span></button>`).join("");
   $("#creneaux").innerHTML = C.map((t, i) => `<button type="button" class="chip" aria-pressed="${i === c}" data-c="${i}"${passe(j, i) ? ' disabled title="Créneau passé"' : ""}>${t}</button>`).join("");
-  $("#produits").innerHTML = P.map((x, i) => `<div class="prod gl"><div style="flex:1"><b>${x.n}</b><div class="mute" style="font-size:13.5px;margin-top:3px">${x.s}</div></div><div class="act">${x.q
-    ? `<span class="pas"><button type="button" aria-label="Retirer" data-m="${i}">−</button><span>${x.q}</span><button type="button" aria-label="Ajouter" data-a="${i}">+</button></span>`
-    : `<button type="button" class="ajout" data-a="${i}">${x.un ? "Réserver" : "Ajouter"}</button>`}</div></div>`).join("");
+  // Produits à quantité : compteur. Chariot, quai, utilitaire : un seul par venue, bouton bascule.
+  $("#produits").innerHTML = P.map((x, i) => `<div class="prod gl"><div style="flex:1"><b>${x.n}</b><div class="mute" style="font-size:13.5px;margin-top:3px">${x.s}</div></div><div class="act">${x.un
+    ? `<button type="button" class="ajout bascule-a" aria-pressed="${!!x.q}" data-t1="${i}">${x.q ? "Ajouté ✓" : "Ajouter"}</button>`
+    : x.q ? `<span class="pas"><button type="button" aria-label="Retirer" data-m="${i}">−</button><span>${x.q}</span><button type="button" aria-label="Ajouter" data-a="${i}">+</button></span>`
+    : `<button type="button" class="ajout" data-a="${i}">Ajouter</button>`}</div></div>`).join("");
   const pris = P.filter(x => x.q);
-  $("#lignes").innerHTML = pris.map(x => `<div class="l"><span>${x.un ? "" : x.q + " × "}${x.n}</span><b style="font-weight:600">${x.p ? eur(x.p * x.q) : "Offert"}</b></div>`).join("") || '<div class="mute">Rien pour l’instant.</div>';
+  const [h0] = CR[c], HORAIRE = { quai: `${h0}h–${h0}h30`, van: `${h0}h–${h0 + 3}h` };
+  $("#lignes").innerHTML = pris.map(x => `<div class="l"><span>${x.un ? "" : x.q + " × "}${x.n}${HORAIRE[x.k] ? `<small class="mute" style="display:block;font-size:12.5px">${HORAIRE[x.k]}</small>` : ""}</span><b style="font-weight:600">${x.p ? eur(x.p * x.q) : "Offert"}</b></div>`).join("") || '<div class="mute">Rien pour l’instant.</div>';
   $("#total").textContent = eur(P.reduce((a, x) => a + x.p * x.q, 0));
   $("#quand").textContent = `${J[j].j} ${J[j].n}, ${C[c]}`;
   $("#confirmer").disabled = !pris.length;
@@ -179,7 +182,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest("#p-venues button"); if (!b || b.id === "confirmer") return;
   if (b.dataset.j) { j = +b.dataset.j; premierLibre(); }
   else if (b.dataset.c) c = +b.dataset.c;
-  else if (b.dataset.a) { const x = P[+b.dataset.a]; x.q = x.un ? 1 : x.q + 1; }
+  else if (b.dataset.t1) { const x = P[+b.dataset.t1]; x.q = x.q ? 0 : 1; }
+  else if (b.dataset.a) { const x = P[+b.dataset.a]; x.q = x.q + 1; }
   else if (b.dataset.m) { const x = P[+b.dataset.m]; x.q = Math.max(0, x.q - 1); }
   else return;
   $("#venue-retour").innerHTML = ""; rendre();
