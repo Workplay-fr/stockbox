@@ -83,6 +83,7 @@ function remplir(e) {
   $("#bandeau-demo").hidden = !e.demo;
   T("prenom", e.client.prenom ? " " + e.client.prenom : "");
   T("box", e.box.nom || "—");
+  T("code", e.codePortail || "—");
   const t = e.box.taille === "C" ? "Casier" : e.box.taille + " m²";
   T("box-detail", `${t} · ${e.box.etageNom || ""}`);
   T("plan-titre", `${e.box.etageNom}, box ${e.box.nom}`);

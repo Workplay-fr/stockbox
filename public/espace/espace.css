@@ -327,3 +327,11 @@ body.bloque{overflow:hidden}
 .fact-a{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .fact-a .lien{font-size:13.5px}
 .dd-d{display:block;font-size:12.5px;font-weight:400}
+/* Accès : portail puis box */
+.acces-l{margin-top:auto;display:flex;flex-direction:column;gap:14px}
+.acces-ligne{display:flex;gap:14px;align-items:flex-start}
+.acces-ligne>span:last-child{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.acces-ligne small{font-size:13.5px}
+.acces-ligne b{font:600 20px/1.2 var(--t)}
+.code-v{letter-spacing:.12em;font-weight:700}
+.acces-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 13px/1 var(--t);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);margin-top:2px}

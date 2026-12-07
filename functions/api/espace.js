@@ -85,7 +85,7 @@ async function etat(env, id) {
     plusGrand,
     factures: factures.filter(f => !f.Void && !f.Draft).map(f => ({ id: f.Id, numero: f.InvoiceNumber, date: z(f.CreatedOn), echeance: z(f.DueDate), total: Number(f.TotalAmount ?? f.Total ?? 0), du: Number(f.DueAmount ?? (f.Paid ? 0 : f.TotalAmount) ?? 0), payee: !!f.Paid })),
     moyen,
-    portailFactures: PORTAIL_FACTURES,
+    portailFactures: PORTAIL_FACTURES, codePortail: CODE_PORTAIL,
     dernierPassage: passages[0] ? z(passages[0].FromTime) : null,
     passages: passages.filter(p => Number(p.CoworkerId) === id.client).map(p => z(p.FromTime)),
     prochaineVenue: venueAVenir ? { debut: z(venueAVenir.FromTime), fin: z(venueAVenir.ToTime) } : null,
@@ -261,6 +261,7 @@ async function moyenPaiement(env, id) {
 }
 // Page « Moyens de paiement » du portail membre. Intégrable en fenêtre seulement si le portail l'autorise (en-têtes vérifiés une fois).
 const PORTAIL = "https://stockbox.nexudus.site/stockbox/profile/payment-methods";
+const CODE_PORTAIL = "4 82 19";   // code du portail du centre (commun à tous les locataires)
 const PORTAIL_FACTURES = "https://stockbox.spaces.nexudus.com/fr/invoices";   // factures du portail membre : paiement en ligne
 let portailInfo = null;
 async function portail() {

@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207091706">
+<link rel="stylesheet" href="/espace/espace.css?v=20261207091731">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -57,11 +57,9 @@
             <div><div class="mute" style="font-size:14px">Votre box</div><div class="num" data-t="box">···</div><div class="mute" style="margin-top:8px" data-t="box-detail">&nbsp;</div></div>
             <span class="pill" data-t="assurance-pill">Assurance</span>
           </div>
-          <div style="margin-top:auto;display:flex;flex-direction:column;gap:14px">
-            <div style="display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center">
-              <button class="btn btn-tg" id="ouvrir" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Ouvrir mon box</button>
-              <span class="code">Code portail <b>4 82 19</b></span>
-            </div>
+          <div class="acces-l">
+            <div class="acces-ligne"><span class="acces-n" aria-hidden="true">1</span><span><small class="mute">Portail du centre</small><b>Code <span class="code-v" data-t="code">· · ·</span></b></span></div>
+            <div class="acces-ligne"><span class="acces-n" aria-hidden="true">2</span><span><small class="mute">Votre box, une fois sur place</small><button class="btn btn-tg" id="ouvrir" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Ouvrir mon box</button></span></div>
             <div id="ouvrir-retour" aria-live="polite"></div>
           </div>
         </div>
@@ -268,6 +266,6 @@
   </div>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207091706"></script>
+<script type="module" src="/espace/espace.js?v=20261207091731"></script>
 </body>
 </html>
