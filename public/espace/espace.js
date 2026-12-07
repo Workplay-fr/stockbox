@@ -330,7 +330,7 @@ function ouvrirAnnonce(id) {
 }
 function masquer(id) { try { localStorage.setItem(VUES, JSON.stringify([...masquees(), id].slice(-30))); } catch {} rendreAnnonces(); }
 async function chargerAnnonces() {
-  try { const r = await fetch("/api/espace?annonces"); const d = await r.json(); if (d.ok) { ANN = d.annonces || []; rendreAnnonces(); } } catch {}
+  try { const r = await fetch("/api/espace?annonces"); const d = await r.json(); if (d.detail) console.warn("Annonces Nexudus :", d.detail); if (d.ok) { ANN = d.annonces || []; rendreAnnonces(); } } catch (er) { console.warn("Annonces Nexudus :", er.message); }
 }
 $("#tk-fil").addEventListener("click", e => { const i = e.target.closest("[data-an]"); ouvrirAnnonce(i ? +i.dataset.an : null); });
 $("#tk-x").addEventListener("click", () => ANN.filter(a => !masquees().includes(a.id)).forEach(a => masquer(a.id)));
