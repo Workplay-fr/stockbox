@@ -8,13 +8,13 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261207203448">
+<link rel="stylesheet" href="/espace/espace.css?v=20261208151913">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
 
 <header class="barre gl">
-  <a class="marque" href="/en/"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg><span>StockBox<small>Saint-Ouen · My account</small></span></a>
+  <a class="marque" href="#box" aria-label="StockBox, my account home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg><span>StockBox<small>Saint-Ouen · My account</small></span></a>
   <nav class="liens-h" aria-label="Menu">
     <a class="nv nv-h" href="#box" data-p="box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>My unit</a>
     <a class="nv nv-h" href="#venues" data-p="venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Visits</a>
@@ -42,7 +42,6 @@
   <main class="vue" id="vue">
     <div class="bandeau" id="bandeau-demo" hidden>
       <span>You are viewing Camille's demo account. Book a unit on the website to see your own here.</span>
-      <a href="/en/#choisir">Choose a unit</a>
     </div>
 
     <!-- MON BOX -->
@@ -289,7 +288,7 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261207203448"></script>
+<script type="module" src="/espace/espace.js?v=20261208151913"></script>
 <div class="ticker" id="ticker" hidden><span class="tk-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>News</span><button type="button" class="tk-fil" id="tk-fil" aria-label="Read the announcement"><span class="tk-piste" id="tk-piste"></span></button><button type="button" class="tk-x" id="tk-x" aria-label="Hide the announcement">×</button></div>
 <dialog class="conf annonce-d" id="annonce-d" aria-labelledby="ad-titre"><div class="gl ad-corps" id="ad-corps"></div></dialog>
 <div class="conv-plein" id="conv-plein" role="dialog" aria-modal="true" aria-label="Request" hidden></div>

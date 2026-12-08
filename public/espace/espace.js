@@ -337,6 +337,9 @@ $("#inventaire").addEventListener("click", async e => {
 });
 inventaire(); chargerInventaire();
 
+// Le logo ramène à l'accueil de l'espace (jamais au site) et remonte en haut de page.
+document.querySelector(".marque").addEventListener("click", e => { if (location.hash === "#box" || !location.hash) { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); } });
+
 // ---------- Annonces de l'équipe (Flow > Annonces) : bandeau défilant en bas de l'écran ----------
 const VUES = "sb-annonces-masquees";
 const masquees = () => { try { return JSON.parse(localStorage.getItem(VUES)) || []; } catch { return []; } };
