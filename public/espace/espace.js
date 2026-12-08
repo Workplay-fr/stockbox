@@ -182,10 +182,10 @@ async function charger() {
 }
 charger();
 
-// ---------- Ouvrir mon box ----------
+// ---------- Ouvrir le portail (le box, lui, est fermé par le cadenas du client) ----------
 $("#ouvrir").addEventListener("click", async ev => {
   const b = ev.currentTarget; b.disabled = true;
-  try { const d = await api({ action: "ouvrir" }); $("#ouvrir-retour").innerHTML = OK(L(`Box ouvert à ${heure(d.quand)}. Le passage est enregistré dans Nexudus.`, `Unit opened at ${heure(d.quand)}. The visit is recorded in Nexudus.`)); T("passage", quandDit(d.quand)); T("passage-detail", L("Enregistré dans Nexudus", "Recorded in Nexudus")); }
+  try { const d = await api({ action: "ouvrir" }); $("#ouvrir-retour").innerHTML = OK(L(`Portail ouvert à ${heure(d.quand)}. Le passage est enregistré dans Nexudus.`, `Gate opened at ${heure(d.quand)}. The visit is recorded in Nexudus.`)); T("passage", quandDit(d.quand)); T("passage-detail", L("Enregistré dans Nexudus", "Recorded in Nexudus")); }
   catch (er) { $("#ouvrir-retour").innerHTML = KO(er.message); }
   setTimeout(() => { b.disabled = false; }, 4000);
 });
@@ -489,9 +489,9 @@ function rendreFaq() {
 $("#faq-q").addEventListener("input", rendreFaq);
 // ---------- Historique ----------
 // Libellés de l'historique (écrits par le serveur en français) pour la page anglaise.
-const HIST_EN = [[/^Début du contrat /, "Contract start: "], [/^Fin du contrat /, "Contract end: "], [/^Souscription : /, "Insurance taken: "], [/^Facture /, "Invoice "], [/^Réservation : /, "Booking: "], [/^Passage au box$/, "Visit to the unit"], [/^Demande : /, "Request: "],
+const HIST_EN = [[/^Début du contrat /, "Contract start: "], [/^Fin du contrat /, "Contract end: "], [/^Souscription : /, "Insurance taken: "], [/^Facture /, "Invoice "], [/^Réservation : /, "Booking: "], [/^Passage au portail$/, "Through the gate"], [/^Passage au box$/, "Visit to the unit"], [/^Demande : /, "Request: "],
   [/ · box /, " · unit "], [/ € par mois, sans engagement$/, " € a month, no minimum term"], [/^Préavis donné$/, "Notice given"], [/^Contrat terminé$/, "Contract ended"], [/^Ajoutée au loyer mensuel$/, "Added to the monthly rent"], [/ · payée$/, " · paid"], [/ · à payer$/, " · to pay"],
-  [/^Facturé$/, "Invoiced"], [/^Sur la prochaine facture$/, "On the next invoice"], [/^À venir$/, "Upcoming"], [/^Passée$/, "Past"], [/^Ouverture enregistrée$/, "Opening recorded"], [/^Résolue$/, "Resolved"], [/^En cours$/, "Open"]];
+  [/^Facturé$/, "Invoiced"], [/^Sur la prochaine facture$/, "On the next invoice"], [/^À venir$/, "Upcoming"], [/^Passée$/, "Past"], [/^Ouverture enregistrée$/, "Opening recorded"], [/^Portail ouvert$/, "Gate opened"], [/^Résolue$/, "Resolved"], [/^En cours$/, "Open"]];
 const trH = t => EN ? HIST_EN.reduce((s, [a, b]) => s.replace(a, b), String(t)) : t;
 const COUL = { contrat: "#7FE0B4", fin: "#FF8A7A", assurance: "#9EC9FF", facture: "#FFB061", achat: "#F28C28", reservation: "#C9A7FF", passage: "#3EE09A", demande: "#FFE08A" };
 async function chargerHistorique() {
@@ -523,7 +523,7 @@ function rendrePassages() {
   const el = $("#passages"); if (!el || PASSAGES === null) return;
   let l = PASSAGES.slice(0, 8), exemple = false;
   if (!l.length && E && E.demo) { exemple = true; l = [3, 11, 26].map(j => new Date(Date.now() - j * 864e5 - 5 * 3600e3).toISOString()); }
-  el.innerHTML = l.length ? l.map(d => `<li><span class="pp"></span><span><b>${quandDit(d)}</b><small class="mute">${jour(d)} · ${L("ouverture du box", "unit")} ${sur(E ? E.box.nom : "")}${EN ? " opened" : ""}${exemple ? L(" · exemple", " · example") : ""}</small></span></li>`).join("")
+  el.innerHTML = l.length ? l.map(d => `<li><span class="pp"></span><span><b>${quandDit(d)}</b><small class="mute">${jour(d)} · ${L("passage au portail", "through the gate")}${exemple ? L(" · exemple", " · example") : ""}</small></span></li>`).join("")
     : `<li class="vide"><span>${L("Vos passages s'afficheront ici.", "Your visits will show here.")}</span></li>`;
 }
 
@@ -572,7 +572,7 @@ const HIST = [];
 function bulle(texte, moi, attente) { const d = document.createElement("div"); d.className = "m" + (moi ? " moi" : "") + (attente ? " attente" : ""); d.textContent = texte; $("#atlas-fil").appendChild(d); $("#atlas-fil").scrollTop = 1e6; return d; }
 function ouvrirAtlas() {
   $("#atlas").hidden = false; $("#atlas-fab").hidden = true; $("#atlas-fab").setAttribute("aria-expanded", "true");
-  if (!HIST.length && !$("#atlas-fil").children.length) bulle(L(`Bonjour${E && E.client.prenom ? " " + E.client.prenom : ""}. Je connais votre box et votre contrat : je peux ouvrir votre box, préparer votre venue, ouvrir une demande ou répondre à vos questions.`, `Hello${E && E.client.prenom ? " " + E.client.prenom : ""}. I know your unit and your contract: I can open your unit, prepare your visit, open a request or answer your questions.`));
+  if (!HIST.length && !$("#atlas-fil").children.length) bulle(L(`Bonjour${E && E.client.prenom ? " " + E.client.prenom : ""}. Je connais votre box et votre contrat : je peux ouvrir le portail, préparer votre venue, ouvrir une demande ou répondre à vos questions.`, `Hello${E && E.client.prenom ? " " + E.client.prenom : ""}. I know your unit and your contract: I can open the gate, prepare your visit, open a request or answer your questions.`));
   setTimeout(() => $("#atlas-in").focus(), 50);
 }
 function fermerAtlas() { $("#atlas").hidden = true; $("#atlas-fab").hidden = false; $("#atlas-fab").setAttribute("aria-expanded", "false"); }

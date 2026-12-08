@@ -525,3 +525,8 @@ body.a-ticker .app{padding-bottom:44px}
   /* Atlas ne masque plus les boutons des cartes : il se fait plus discret au défilement */
   .atlas-fab{opacity:.92}
 }
+/* Accès : portail ouvert à distance, box fermé par le cadenas du client */
+.acces-ligne #ouvrir{margin-top:4px}
+.acces-ligne .cad-l{display:inline-flex;align-items:center;gap:8px;font-size:17px}
+.acces-ligne .cad{width:20px;height:20px;fill:none;stroke:#FFC48A;stroke-width:1.8;stroke-linejoin:round;flex:none}
+.acces-ligne .cad-d{font-size:13px;max-width:34ch}
