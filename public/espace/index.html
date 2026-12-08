@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261208160735">
+<link rel="stylesheet" href="/espace/espace.css?v=20261208171606">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -16,9 +16,9 @@
 <header class="barre gl">
   <a class="marque" href="#box" aria-label="StockBox, accueil de mon espace"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg><span>StockBox<small>Saint-Ouen · Mon espace</small></span></a>
   <nav class="liens-h" aria-label="Menu">
-    <a class="nv nv-h" href="#box" data-p="box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>Mon box</a>
-    <a class="nv nv-h" href="#venues" data-p="venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Venues</a>
-    <a class="nv nv-h" href="#paiements" data-p="paiements"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Paiements</a>
+    <a class="nv nv-h" href="#box" data-p="box" data-lp="nav-box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>Mon box</a>
+    <a class="nv nv-h" href="#venues" data-p="venues" data-lp="nav-venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Venues</a>
+    <a class="nv nv-h" href="#paiements" data-p="paiements" data-lp="nav-paiements"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Paiements</a>
     <a class="nv nv-h" href="#aide" data-p="aide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg>Aide</a>
   </nav>
   <span class="droite">
@@ -32,7 +32,7 @@
 <div class="profil-menu gl" id="profil-menu" role="menu" hidden>
   <span class="poignee" aria-hidden="true"></span>
   <div class="pm-t"><span class="avatar" aria-hidden="true"><span data-t="initiale">·</span></span><span><b data-t="pm-nom">Mon profil</b><small data-t="pm-email">&nbsp;</small></span></div>
-  <div class="pm-box"><span><small class="mute">Votre box</small><b data-t="pm-box">—</b></span><span class="direct"><i></i>Lu dans Nexudus <span data-t="maj"></span></span></div>
+  <div class="pm-box"><span><small class="mute" data-lp="votre-unite">Votre box</small><b data-t="pm-box">—</b></span><span class="direct"><i></i>Lu dans Nexudus <span data-t="maj"></span></span></div>
   <a role="menuitem" href="#compte"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Mon compte</a>
   <a role="menuitem" href="/en/espace/" lang="en" data-langue><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>English version</a>
   <a role="menuitem" href="/api/connexion?sortir"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Se déconnecter</a>
@@ -54,18 +54,18 @@
       <div class="rang">
         <div class="box gl">
           <div class="fl" style="align-items:flex-start">
-            <div><div class="mute" style="font-size:14px">Votre box</div><div class="num" data-t="box">···</div><div class="mute" style="margin-top:8px" data-t="box-detail">&nbsp;</div></div>
+            <div><div class="mute" style="font-size:14px" data-lp="votre-unite">Votre box</div><div class="num" data-t="box">···</div><div class="mute" style="margin-top:8px" data-t="box-detail">&nbsp;</div></div>
             <span class="pill" data-t="assurance-pill">Assurance</span>
           </div>
           <div class="acces-l">
             <div class="acces-ligne"><span class="acces-n" aria-hidden="true">1</span><span><small class="mute">Portail du centre</small><b>Code <span class="code-v" data-t="code">· · ·</span></b><button class="btn btn-tg" id="ouvrir" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Ouvrir le portail</button></span></div>
-            <div class="acces-ligne"><span class="acces-n" aria-hidden="true">2</span><span><small class="mute">Votre box</small><b class="cad-l"><svg class="cad" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6"/></svg>Fermé par votre cadenas</b><small class="mute cad-d">Votre cadenas, votre clé : personne d'autre ne l'ouvre.</small></span></div>
+            <div class="acces-ligne"><span class="acces-n" aria-hidden="true">2</span><span><small class="mute" data-lp="votre-unite">Votre box</small><b class="cad-l" data-lp="cad-l"><svg class="cad" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6"/></svg>Fermé par votre cadenas</b><small class="mute cad-d" data-lp="cad-d">Votre cadenas, votre clé : personne d'autre ne l'ouvre.</small></span></div>
             <div id="ouvrir-retour" aria-live="polite"></div>
           </div>
         </div>
         <div class="plan gl">
           <div class="img" id="plan" role="img" aria-label="Plan de l'étage, votre box en orange"></div>
-          <div class="pied"><div><h2 style="font-size:18px" data-t="plan-titre">&nbsp;</h2><div class="mute" style="font-size:14px">Ascenseur au fond du hall, puis suivez le marquage orange au sol.</div></div><button class="btn btn-v petit btn-panne" type="button" data-panne><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>Signaler un problème</button></div>
+          <div class="pied"><div><h2 style="font-size:18px" data-t="plan-titre">&nbsp;</h2><div class="mute" style="font-size:14px" data-lp="plan-d">Ascenseur au fond du hall, puis suivez le marquage orange au sol.</div></div><button class="btn btn-v petit btn-panne" type="button" data-panne><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>Signaler un problème</button></div>
         </div>
       </div>
       <div class="kpis">
@@ -87,7 +87,7 @@
           <div id="acces-retour" aria-live="polite"></div>
         </section>
       </div>
-      <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:12px">
+      <div class="gl seul-part" style="padding:24px;display:flex;flex-direction:column;gap:12px">
         <div class="fl"><h2>Ce qu'il y a dans mon box</h2><span class="tag">Partagé avec l'équipe</span></div>
         <div class="inv" id="inventaire"></div>
         <form class="inv-form" id="inv-form">
@@ -103,7 +103,7 @@
 
     <!-- VENUES -->
     <section class="page" id="p-venues" aria-labelledby="t-venue">
-      <div class="tete"><div><div class="kick" data-t="venue-kick">Saint-Ouen</div><h1 id="t-venue">Préparer ma venue.</h1><p class="chapo">Vous venez quand vous voulez, de 6h à 22h. Réservez un créneau seulement si vous voulez trouver du matériel prêt devant votre box.</p></div></div>
+      <div class="tete"><div><div class="kick" data-t="venue-kick">Saint-Ouen</div><h1 id="t-venue" data-lp="t-venue">Préparer ma venue.</h1><p class="chapo" data-lp="venue-chapo">Vous venez quand vous voulez, de 6h à 22h. Réservez un créneau seulement si vous voulez trouver du matériel prêt devant votre box.</p></div></div>
       <div class="rang" style="align-items:flex-start">
         <div style="flex:999 1 520px;display:flex;flex-direction:column;gap:20px;min-width:0">
           <div class="gl" style="padding:20px;display:flex;flex-direction:column;gap:12px">
@@ -134,19 +134,19 @@
 
     <!-- PAIEMENTS -->
     <section class="page" id="p-paiements" aria-labelledby="t-paiements">
-      <div class="tete"><div><div class="kick" data-t="depuis">&nbsp;</div><h1 id="t-paiements">Paiements.</h1></div><span class="direct"><i></i>Données Nexudus en direct</span></div>
+      <div class="tete"><div><div class="kick" data-t="depuis">&nbsp;</div><h1 id="t-paiements" data-lp="t-paiements">Paiements.</h1></div><span class="direct"><i></i>Données Nexudus en direct</span></div>
       <div class="rang" style="align-items:flex-start">
         <div class="col">
           <div class="gl carte" id="carte-contrat">
             <div class="fl"><h2>Mon contrat</h2><span class="mute" data-t="formule"></span></div>
             <dl class="lignes">
-              <div><dt>Box</dt><dd data-t="c-box">—</dd></div>
-              <div><dt>Total mensuel</dt><dd><span data-t="c-loyer">—</span><small class="mute dd-d" data-t="c-loyer-d">&nbsp;</small></dd></div>
+              <div><dt data-lp="dt-unite">Box</dt><dd data-t="c-box">—</dd></div>
+              <div><dt data-lp="dt-total">Total mensuel</dt><dd><span data-t="c-loyer">—</span><small class="mute dd-d" data-t="c-loyer-d">&nbsp;</small></dd></div>
               <div><dt>Prochaine échéance</dt><dd data-t="c-echeance">—</dd></div>
-              <div><dt>Durée</dt><dd>Au mois, sans engagement</dd></div>
+              <div><dt data-lp="dt-duree">Durée</dt><dd data-lp="dd-duree">Au mois, sans engagement</dd></div>
             </dl>
             <div class="liste">
-              <a href="/api/espace?document=contrat" target="_blank" rel="noopener" id="doc-contrat"><span>Contrat de location<br><small class="mute" data-t="doc-contrat-d">Document PDF</small></span><span class="mute">Ouvrir</span></a>
+              <a href="/api/espace?document=contrat" target="_blank" rel="noopener" id="doc-contrat"><span><span data-lp="doc-contrat">Contrat de location</span><br><small class="mute" data-t="doc-contrat-d">Document PDF</small></span><span class="mute">Ouvrir</span></a>
 
             </div>
             <div class="preavis-l"><button class="btn btn-v" type="button" id="preavis">Donner mon préavis</button><span class="mute s13" data-t="preavis">Préavis de 15 jours</span></div>
@@ -162,7 +162,7 @@
           </div>
         </div>
         <div class="col">
-          <div class="box gl" style="min-height:0;gap:14px;flex:none" id="carte-assurance">
+          <div class="box gl" style="min-height:0;gap:14px;flex:none" id="carte-assurance" data-seul-part>
             <div class="fl"><h2>Assurance du contenu</h2><span class="pill" data-t="assurance-pill2">&nbsp;</span></div>
             <p class="mute" style="margin:0" data-t="assur-texte">&nbsp;</p>
             <div class="liste" id="bloc-attestation"><a href="/api/espace?document=assurance" target="_blank" rel="noopener" id="doc-assurance"><span>Attestation d'assurance<br><small class="mute" data-t="doc-assurance-d">Mutuelle des Entrepôts</small></span><span class="mute">Ouvrir</span></a></div>
@@ -175,7 +175,7 @@
             <div><button class="btn btn-v" id="agrandir" type="button" data-t="plus-bouton">Demander un box plus grand</button></div>
             <div id="agrandir-retour"></div>
           </div>
-          <p class="mute" style="font-size:13px;margin:0 4px">Contrat et attestation sont aussi rangés dans votre portail membre, rubrique Fichiers.</p>
+          <p class="mute" style="font-size:13px;margin:0 4px" data-lp="note-fichiers">Contrat et attestation sont aussi rangés dans votre portail membre, rubrique Fichiers.</p>
         </div>
       </div>
       <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:6px">
@@ -260,9 +260,9 @@
 </div>
 
 <nav class="onglets gl" aria-label="Navigation">
-  <a class="nv" href="#box" data-p="box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>Mon box</a>
-  <a class="nv" href="#venues" data-p="venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Venues</a>
-  <a class="nv" href="#paiements" data-p="paiements"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Paiements</a>
+  <a class="nv" href="#box" data-p="box" data-lp="nav-box"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v10l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v10"/></svg>Mon box</a>
+  <a class="nv" href="#venues" data-p="venues" data-lp="nav-venues"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Venues</a>
+  <a class="nv" href="#paiements" data-p="paiements" data-lp="nav-paiements"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Paiements</a>
   <a class="nv" href="#aide" data-p="aide"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg>Aide</a>
 </nav>
 
@@ -302,7 +302,7 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261208160735"></script>
+<script type="module" src="/espace/espace.js?v=20261208171606"></script>
 <div class="ticker" id="ticker" hidden><span class="tk-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>Annonce</span><button type="button" class="tk-fil" id="tk-fil" aria-label="Lire l'annonce"><span class="tk-piste" id="tk-piste"></span></button><button type="button" class="tk-x" id="tk-x" aria-label="Masquer l'annonce">×</button></div>
 <dialog class="conf annonce-d" id="annonce-d" aria-labelledby="ad-titre"><div class="gl ad-corps" id="ad-corps"></div></dialog>
 <dialog class="conf feuille-d" id="modale-panne" aria-labelledby="pn-t">

@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261208160735">
+<link rel="stylesheet" href="/espace/espace.css?v=20261208171606">
 <style>
 .porte{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .carte{width:min(440px,100%);padding:32px;display:flex;flex-direction:column;gap:18px;border-radius:28px;animation:up .7s var(--ease) both}
@@ -22,6 +22,8 @@
 .sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
 .btn{width:100%}
 .pied{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px}
+  .demos{display:flex;flex-direction:column;gap:10px}
+  .demos [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -40,7 +42,8 @@
       <button class="btn btn-tg" type="submit" id="go">Sign in</button>
     </form>
     <div class="sep">or</div>
-    <button class="btn btn-v" type="button" id="demo" style="padding:15px 18px;font-size:15px">Try the demo account</button>
+    <div class="demos"><button class="btn btn-v" type="button" id="demo" style="padding:15px 18px;font-size:15px" data-seul="Private customer · self-storage">Try the demo account</button>
+    <button class="btn btn-v" type="button" id="demo-pro" style="padding:15px 18px;font-size:15px" hidden>Business tenant · business park</button></div>
     <div class="pied">
       <button class="lien" type="button" id="oubli" style="background:none;border:0;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:4px;cursor:pointer;font:inherit;font-size:13.5px">Forgot password</button>
       <span class="direct"><i></i>Sign-in checked by Nexudus</span>
@@ -80,6 +83,9 @@
     $("#retour").innerHTML = `<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span>If an account exists for ${email.replace(/[<>&"]/g, "")}, Nexudus has just sent it a link to choose a new password.</span></div>`;
   });
   $("#demo").addEventListener("click", e => envoyer({ demo: true }, e.currentTarget, "Opening…"));
+  // Second compte de démo (locataire d'un parc d'activités) : visible avec ?pro dans l'adresse, le temps de la validation.
+  if (new URLSearchParams(location.search).has("pro")) { $("#demo-pro").hidden = false; $("#demo").textContent = $("#demo").dataset.seul; }
+  $("#demo-pro").addEventListener("click", e => envoyer({ demo: "pro" }, e.currentTarget, "Opening…"));
   // Déjà connecté : on file directement dans l'espace.
   fetch("/api/espace").then(r => { if (r.ok) aller(); }).catch(() => {});
 })();

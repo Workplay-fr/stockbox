@@ -595,3 +595,23 @@ dialog.feuille-d .dlg-c{padding:22px 24px;display:flex;flex-direction:column;gap
   .acces-act .btn{flex:1 1 100%}
   .site-c{padding:18px}
 }
+
+/* ---------- Locataire pro : plan du parc d'activités ---------- */
+svg.parc{font-family:inherit}
+svg.parc .site{fill:#e4e7e1}
+svg.parc .cour{fill:#d3d7cf}
+svg.parc .axe{stroke:#fff;stroke-width:4;stroke-dasharray:28 22;fill:none}
+svg.parc .cel polygon{fill:#f6f7f4;stroke:#b9beb4;stroke-width:3}
+svg.parc .cel .porte{fill:#a9afa4}
+svg.parc .cel text{font-size:34px;font-weight:600;fill:#5f665c}
+svg.parc .cel.mien polygon{fill:rgba(242,140,40,.5);stroke:#F28C28;stroke-width:5}
+svg.parc .cel.mien .porte{fill:#F28C28}
+svg.parc .cel.mien text{fill:#0F5C45;font-size:40px;font-weight:700}
+svg.parc .parking rect{fill:none;stroke:#aab0a5;stroke-width:3}
+svg.parc text{fill:#5f665c;font-size:28px}
+svg.parc .quai rect{fill:#0F5C45;opacity:.14;stroke:#0F5C45;stroke-width:3}
+svg.parc .entree rect{fill:#0F5C45}
+svg.parc .entree text{fill:#0F5C45;font-weight:600}
+.plan .img svg.parc{object-fit:contain;background:#eceee9}
+body.pro .plan .img{background:#eceee9}
+body.pro .seul-part,body.pro [data-seul-part],body.pro #carte-plus,body.pro #preavis,body.pro #doc-assurance,body.pro [data-p="inventaire"]{display:none!important}

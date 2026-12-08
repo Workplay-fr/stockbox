@@ -107,6 +107,73 @@ async function plan(etage, nom) {
   $("#plan").innerHTML = `<img src="/img/etage-${etage}.webp" alt="" width="1536" height="1024">` + (p ? `<svg viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><polygon class="cible" points="${p.map(q => q.join(",")).join(" ")}"/></svg>` : "");
 }
 
+// ---------- Parc d'activités (locataire pro) : plan du parc, dessiné ici ----------
+// Deux rangées de dix cellules de part et d'autre d'une cour, entrées A et B, parking et quai partagé.
+const PARC = (() => {
+  const c = {}, w = 116, x0 = 250;
+  for (let i = 0; i < 10; i++) {
+    const x = x0 + i * w;
+    c["A" + (i + 1)] = [[x, 190], [x + w - 6, 190], [x + w - 6, 420], [x, 420]];
+    c["A" + (i + 11)] = [[x, 610], [x + w - 6, 610], [x + w - 6, 840], [x, 840]];
+  }
+  return c;
+})();
+function planParc(cible, interactif) {
+  const cel = Object.entries(PARC).map(([n, pts]) => {
+    const [cx, cy] = centre(pts), bas = Number(n.slice(1)) > 10, porte = bas ? pts[0][1] : pts[2][1] - 14;
+    return `<g class="cel${n === cible ? " mien" : ""}"><polygon points="${pts.map(q => q.join(",")).join(" ")}"/><rect class="porte" x="${pts[0][0] + 28}" y="${porte}" width="54" height="14" rx="2"/><text x="${cx}" y="${cy + 10}" text-anchor="middle">${n}</text></g>`;
+  }).join("");
+  return `<svg viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid meet" class="parc"${interactif ? ` role="img" aria-label="${L("Plan du parc : touchez l'endroit du problème", "Site plan: tap where the problem is")}"` : ' aria-hidden="true"'}>
+    <rect x="20" y="120" width="1496" height="800" rx="30" class="site"/>
+    <rect x="20" y="440" width="1496" height="150" class="cour"/><path class="axe" d="M40 515H1500"/>
+    <g class="parking">${Array.from({ length: 6 }, (_, i) => `<rect x="${44 + (i % 2) * 86}" y="${200 + Math.floor(i / 2) * 76}" width="70" height="56" rx="6"/>`).join("")}<text x="130" y="180" text-anchor="middle">${L("Parking", "Parking")}</text></g>
+    <g class="parking">${Array.from({ length: 6 }, (_, i) => `<rect x="${44 + (i % 2) * 86}" y="${640 + Math.floor(i / 2) * 76}" width="70" height="56" rx="6"/>`).join("")}</g>
+    <g class="quai"><rect x="1420" y="190" width="80" height="230" rx="8"/><text x="1460" y="312" text-anchor="middle" transform="rotate(-90 1460 305)">${L("Quai partagé", "Shared bay")}</text></g>
+    <g class="entree"><rect x="20" y="470" width="18" height="90" rx="4"/><text x="60" y="462">${L("Entrée A", "Gate A")}</text></g>
+    <g class="entree"><rect x="1498" y="470" width="18" height="90" rx="4"/><text x="1476" y="462" text-anchor="end">${L("Entrée B", "Gate B")}</text></g>
+    ${cel}${interactif ? '<g id="pn-pin"></g>' : ""}</svg>`;
+}
+const PRO = () => !!(E && E.pro);
+// Libellés du locataire pro (clé data-lp dans la page) ; le texte d'un lien à icône est son dernier nœud texte.
+const LP = {
+  "nav-box": ["Ma cellule", "My premises"], "nav-venues": ["Réserver", "Book"], "nav-paiements": ["Mon bail", "My lease"],
+  "votre-unite": ["Votre cellule", "Your premises"], "cad-l": ["Clés et badges remis à l'entrée", "Keys and badges handed over"],
+  "cad-d": ["Porte sectionnelle et porte d'accès : vous seul en avez les clés.", "Sectional and access doors: only you hold the keys."],
+  "plan-d": ["Entrée A, puis la cour : votre cellule donne sur l'allée centrale.", "Gate A, then the yard: your unit faces the central lane."],
+  "t-venue": ["Réserver.", "Book."], "venue-chapo": ["Quai de chargement, utilitaire, matériel : réservez un créneau, tout est prêt à votre arrivée.", "Loading bay, van, equipment: book a slot and everything is ready when you arrive."],
+  "t-paiements": ["Mon bail.", "My lease."], "dt-unite": ["Cellule", "Premises"], "dt-total": ["Loyer et charges", "Rent and service charge"], "dt-duree": ["Bail", "Lease"],
+  "doc-contrat": ["Bail commercial (extrait)", "Commercial lease (extract)"],
+  "note-fichiers": ["Le bail signé et vos factures sont aussi rangés dans votre portail membre, rubrique Fichiers.", "Your signed lease and invoices are also filed in your member portal, under Files."],
+};
+function libelle(el, txt) { const n = [...el.childNodes].reverse().find(x => x.nodeType === 3 && x.textContent.trim()); if (n) n.textContent = txt; else el.textContent = txt; }
+function appliquerPro(e) {
+  document.body.classList.add("pro");
+  document.querySelectorAll("[data-lp]").forEach(el => { const v = LP[el.dataset.lp]; if (v) libelle(el, L(v[0], v[1])); });
+  document.querySelectorAll(".seul-part,[data-seul-part],#carte-plus,#preavis").forEach(el => { el.hidden = true; });
+  const p = e.pro, ht = n => `${eur(n)} ${L("HT", "excl. VAT")}`, mois = L(" HT par mois", " excl. VAT a month");
+  T("box-detail", `${p.surface} m² · ${L("parc d'activités", "business park")}`);
+  T("assurance-pill", L(`Bail ${p.bail || "3-6-9"}`, `Lease ${p.bail || "3-6-9"}`));
+  T("plan-titre", L(`Parc d'activités, cellule ${p.cellule}`, `Business park, unit ${p.cellule}`));
+  T("mini-box", L(`Cellule ${p.cellule} · ${p.surface} m²`, `Unit ${p.cellule} · ${p.surface} m²`));
+  T("mini-loyer", `${eur(e.contrat.prix)}${mois}`);
+  T("pm-box", L(`Cellule ${p.cellule} · ${p.societe || ""}`, `Unit ${p.cellule} · ${p.societe || ""}`));
+  T("echeance", e.contrat.prochaineEcheance ? `${ht(e.contrat.prix)} · ${jour(e.contrat.prochaineEcheance)}` : ht(e.contrat.prix));
+  T("c-echeance", e.contrat.prochaineEcheance ? `${jour(e.contrat.prochaineEcheance)} · ${ht(e.contrat.prix)}` : "—");
+  const an = d => new Date(d).toLocaleDateString(LOC, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+  T("c-box", L(`${p.cellule} · ${p.surface} m² · atelier et mezzanine bureaux`, `${p.cellule} · ${p.surface} m² · workshop and mezzanine offices`));
+  T("c-loyer", `${eur(e.contrat.prix)}${mois}`);
+  T("c-loyer-d", L(`${ht(e.contrat.loyer)} de loyer + ${ht(p.charges || 0)} de charges`, `${ht(e.contrat.loyer)} rent + ${ht(p.charges || 0)} service charge`));
+  document.querySelectorAll('[data-lp="dt-duree"] + dd').forEach(dd => { dd.textContent = L(`Bail commercial ${p.bail || "3-6-9"} depuis le ${an(e.contrat.debut)}`, `${p.bail || "3-6-9"} commercial lease since ${an(e.contrat.debut)}`); });
+  T("depuis", L(`${p.societe || ""} · locataire depuis le ${an(e.contrat.debut)}`, `${p.societe || ""} · tenant since ${an(e.contrat.debut)}`));
+  T("preavis", L("Congé possible à chaque échéance triennale, six mois avant", "Notice possible at each three-year break, six months ahead"));
+  if (!e.prochaineVenue) { T("venue-sur", L("Une livraison, un enlèvement ?", "A delivery, a collection?")); T("venue-titre", L("Réserver le quai", "Book the loading bay")); T("venue-detail", L("Quai, utilitaire et matériel prêts à votre arrivée", "Bay, van and equipment ready when you arrive")); }
+  T("venue-kick", L(`Cellule ${p.cellule} · parc d'activités`, `Unit ${p.cellule} · business park`));
+  T("pm-email", e.demo ? L("Compte de démonstration · locataire pro", "Demo account · business tenant") : "");
+  const bd = $("#bandeau-demo span"); if (bd) bd.textContent = L(`Vous êtes sur le compte de démonstration de ${e.client.nom}, ${p.societe}, locataire de la cellule ${p.cellule}.`, `You are viewing the demo account of ${e.client.nom}, ${p.societe}, tenant of unit ${p.cellule}.`);
+  $("#plan").innerHTML = planParc(p.cellule, false);
+  document.title = L("StockBox · Mon espace locataire", "StockBox · My tenant account");
+}
+
 // ---------- Remplissage ----------
 function remplir(e) {
   E = e;
@@ -171,6 +238,7 @@ function remplir(e) {
   $("#assurances").innerHTML = e.assurances.filter(a => !e.assurance || a.id !== e.assurance.id).map(a => `<button class="ajout" type="button" data-assur="${a.id}">${L("Jusqu'à ", "Up to ")}${plafondA(a.nom)} · ${eur(a.prix)}${L("/mois", "/month")}</button>`).join("");
   $("#liste-factures").innerHTML = e.factures.length ? e.factures.map(f => `<div class="fact"><span>${f.numero}<span class="mute" style="font-size:13px"> · ${jour(f.date)}</span><br><span class="badge ${f.payee ? "payee" : sepa ? "prevu" : "due"}">${f.payee ? L("Payée", "Paid") : f.du > 0 ? (sepa ? L(`Prélèvement le ${jourMois(datePrelevement(f))}`, `Debit on ${jourMois(datePrelevement(f))}`) : L(`À régler · ${eur(f.du)}`, `Due · ${eur(f.du)}`)) : L("À payer", "To pay")}</span></span><span class="fact-a"><b style="font-weight:600">${eur(f.total)}</b><a class="lien" href="/api/espace?facture=${f.id}" target="_blank" rel="noopener">${L("Télécharger", "Download")}</a>${!f.payee && f.du > 0 && !sepa ? `<button class="btn btn-tg petit" type="button" data-sepa="1">${L("Régler par prélèvement", "Pay by direct debit")}</button>` : ""}</span></div>`).join("") : `<p class="mute" style="margin:0">${L("Pas encore de facture.", "No invoices yet.")}</p>`;
   T("cp-texte", L(`Votre préavis est de ${e.contrat.preavisJours} jours. La demande part dans le helpdesk Nexudus de l'équipe StockBox, qui vous confirme la date et le rendez-vous de restitution. Vous la suivez dans Aide, rubrique Mes demandes.`, `Your notice period is ${e.contrat.preavisJours} days. The request goes to the StockBox team's Nexudus helpdesk, who confirm the date and the handover appointment. You can follow it in Help, under My requests.`));
+  if (e.pro) appliquerPro(e);
 }
 
 // Paiement d'une facture : page Factures du portail membre Nexudus (paiement en ligne).
@@ -371,7 +439,14 @@ function ouvrirAnnonce(id) {
 }
 function masquer(id) { try { localStorage.setItem(VUES, JSON.stringify([...masquees(), id].slice(-30))); } catch {} rendreAnnonces(); }
 async function chargerAnnonces() {
-  try { const r = await fetch("/api/espace?annonces"); const d = await r.json(); if (d.detail) console.warn("Annonces Nexudus :", d.detail); if (d.ok) { ANN = d.annonces || []; rendreAnnonces(); } } catch (er) { console.warn("Annonces Nexudus :", er.message); }
+  try {
+    const r = await fetch("/api/espace?annonces"); const d = await r.json(); if (d.detail) console.warn("Annonces Nexudus :", d.detail);
+    if (!d.ok) return;
+    while (!E) await new Promise(f => setTimeout(f, 150));
+    const parc = a => /^Parc\s*·\s*/.test(a.titre);
+    ANN = (d.annonces || []).filter(a => PRO() ? parc(a) : !parc(a)).map(a => ({ ...a, titre: a.titre.replace(/^Parc\s*·\s*/, "") }));
+    rendreAnnonces();
+  } catch (er) { console.warn("Annonces Nexudus :", er.message); }
 }
 $("#tk-fil").addEventListener("click", e => { const i = e.target.closest("[data-an]"); ouvrirAnnonce(i ? +i.dataset.an : null); });
 $("#tk-x").addEventListener("click", () => ANN.filter(a => !masquees().includes(a.id)).forEach(a => masquer(a.id)));
@@ -396,7 +471,9 @@ function heureDeParis(iso, h) {
 const TYPES_PANNE = [["porte", L("Porte du box", "Unit door")], ["portail", L("Portail ou accès", "Gate or access")], ["electricite", L("Électricité", "Electricity")], ["fuite", L("Fuite d'eau", "Water leak")], ["proprete", L("Propreté", "Cleanliness")], ["autre", L("Autre", "Other")]];
 let ZONES = null, PN = { type: null, etage: null, lieu: "", repere: "", photo: null };
 const centre = pts => [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+const TYPES_PANNE_PRO = [["sectionnelle", L("Porte sectionnelle", "Sectional door")], ["portail", L("Portail, badge", "Gate, badge")], ["electricite", L("Électricité", "Electricity")], ["fuite", L("Fuite, toiture", "Leak, roof")], ["communes", L("Parties communes, voirie", "Common areas, roads")], ["autre", L("Autre", "Other")]];
 async function ouvrirPanne() {
+  if (PRO()) return ouvrirPannePro();
   if (!ZONES) ZONES = await fetch("/data/zones.json").then(r => r.json()).catch(() => null);
   const monEtage = E && E.box.etage != null ? String(E.box.etage) : "0";
   PN = { type: null, etage: monEtage, lieu: "", repere: "", photo: null };
@@ -404,6 +481,17 @@ async function ouvrirPanne() {
   $("#pn-raccourcis").innerHTML = [[L("Portail d'entrée", "Entrance gate"), "portail"], [L("Quai de chargement", "Loading bay"), "quai"], [L("Ascenseur", "Lift"), "ascenseur"]].map(([l]) => `<button type="button" class="lien-b" data-lieu="${l}">${l}</button>`).join("");
   $("#pn-texte").value = ""; $("#pn-fichier").value = ""; $("#pn-apercu").hidden = true; $(".pn-photo").classList.remove("pris"); $("#pn-retour").innerHTML = "";
   dessinerEtages(); placerPin(E ? E.box.nom : null);
+  $("#modale-panne").showModal();
+}
+// Locataire pro : le plan du parc remplace les étages ; le repère se pose sur la cellule la plus proche.
+function ouvrirPannePro() {
+  PN = { type: null, etage: "parc", lieu: "", repere: "", photo: null };
+  $("#pn-types").innerHTML = TYPES_PANNE_PRO.map(([k, l]) => `<button type="button" class="chip" aria-pressed="false" data-type="${k}">${l}</button>`).join("");
+  $("#pn-raccourcis").innerHTML = [L("Entrée A", "Gate A"), L("Quai partagé", "Shared bay"), L("Parking, voirie", "Parking, roads")].map(l => `<button type="button" class="lien-b" data-lieu="${l}">${l}</button>`).join("");
+  $("#pn-etages").innerHTML = "";
+  $("#pn-texte").value = ""; $("#pn-fichier").value = ""; $("#pn-apercu").hidden = true; $(".pn-photo").classList.remove("pris"); $("#pn-retour").innerHTML = "";
+  $("#pn-plan").innerHTML = planParc(E.pro.cellule, true);
+  placerPin(E.pro.cellule);
   $("#modale-panne").showModal();
 }
 function dessinerEtages() {
@@ -415,6 +503,7 @@ function dessinerEtages() {
 }
 // Le repère : sur un box (le plus proche du point touché), ou sur un lieu commun.
 function placerPin(nomBox, xy) {
+  if (PN.etage === "parc") return placerPinParc(nomBox, xy);
   const z = ZONES && ZONES.etages[PN.etage] || {};
   if (!xy && nomBox && z[nomBox]) xy = centre(z[nomBox]);
   if (!xy) { $("#pn-pin").innerHTML = ""; return; }
@@ -422,6 +511,20 @@ function placerPin(nomBox, xy) {
   const mien = E && nomBox === E.box.nom && String(E.box.etage) === PN.etage;
   PN.lieu = nomBox ? (mien ? L(`Devant mon box ${nomBox}`, `At my unit ${nomBox}`) : L(`Près du box ${nomBox}`, `Near unit ${nomBox}`)) + `, ${nomEtage(PN.etage).toLowerCase()}` : nomEtage(PN.etage);
   PN.repere = `${nomEtage(PN.etage)} · x ${Math.round(xy[0])}, y ${Math.round(xy[1])}`;
+  $("#pn-pin").innerHTML = `<circle cx="${xy[0]}" cy="${xy[1]}" r="34" class="halo"/><path class="pin" transform="translate(${xy[0] - 24},${xy[1] - 62}) scale(2)" d="M12 31s-10-9.6-10-17a10 10 0 0 1 20 0c0 7.4-10 17-10 17z"/><circle cx="${xy[0]}" cy="${xy[1] - 34}" r="8" fill="#fff"/>`;
+  T("pn-lieu", PN.lieu);
+}
+function placerPinParc(nom, xy) {
+  if (!xy && nom && PARC[nom]) xy = centre(PARC[nom]);
+  if (!xy) return;
+  if (!nom) {
+    // Dans la cour ou près des entrées : lieu commun ; sinon, la cellule la plus proche.
+    if (xy[1] > 440 && xy[1] < 590) nom = null;
+    else { let best = null, dmin = 1e9; for (const [n, pts] of Object.entries(PARC)) { const [cx, cy] = centre(pts), dd = (cx - xy[0]) ** 2 + (cy - xy[1]) ** 2; if (dd < dmin) { dmin = dd; best = n; } } nom = best; }
+  }
+  const mien = nom === E.pro.cellule;
+  PN.lieu = nom ? (mien ? L(`Ma cellule ${nom}`, `My unit ${nom}`) : L(`Près de la cellule ${nom}`, `Near unit ${nom}`)) : xy[0] < 300 ? L("Cour, près de l'entrée A", "Yard, near gate A") : xy[0] > 1300 ? L("Cour, près du quai et de l'entrée B", "Yard, near the bay and gate B") : L("Cour centrale", "Central yard");
+  PN.repere = `${L("Plan du parc", "Site plan")} · x ${Math.round(xy[0])}, y ${Math.round(xy[1])}`;
   $("#pn-pin").innerHTML = `<circle cx="${xy[0]}" cy="${xy[1]}" r="34" class="halo"/><path class="pin" transform="translate(${xy[0] - 24},${xy[1] - 62}) scale(2)" d="M12 31s-10-9.6-10-17a10 10 0 0 1 20 0c0 7.4-10 17-10 17z"/><circle cx="${xy[0]}" cy="${xy[1] - 34}" r="8" fill="#fff"/>`;
   T("pn-lieu", PN.lieu);
 }
@@ -466,7 +569,7 @@ function rendreSite() {
     $("#colis").innerHTML = att.length ? `<p class="colis-titre"><b>${att.length === 1 ? L("1 colis vous attend", "1 parcel is waiting for you") : L(`${att.length} colis vous attendent`, `${att.length} parcels are waiting for you`)}</b></p><ul class="colis-l">${att.map(x => `<li><span class="ci">${ICO_COLIS}</span><span class="ct"><b>${sur(x.nom)}</b><small class="mute">${L("Reçu", "Received")} ${quandCourt(x.recu)} · ${sur(x.ou)}${x.signature ? L(" · signature au retrait", " · signature on collection") : ""}</small></span><button class="btn btn-v petit" type="button" data-retire="${x.id}">${L("Récupéré", "Collected")}</button></li>`).join("")}</ul>`
       : `<p class="colis-vide"><span class="ci">${ICO_COLIS}</span><span><b>${L("Aucun colis en attente", "No parcels waiting")}</b>${der ? `<small class="mute">${L("Dernier récupéré", "Last collected")} ${quandCourt(der.retireLe || der.recu)}</small>` : ""}</span></p>`;
   }
-  T("colis-adr", L(`Faites livrer à : ${SITE.adresse}, à votre nom, box ${E ? E.box.nom : ""}. L'accueil réceptionne et vous prévient.`, `Delivery address: ${SITE.adresse}, in your name, unit ${E ? E.box.nom : ""}. Reception signs for it and lets you know.`));
+  T("colis-adr", PRO() ? L(`Faites livrer à : ${E.pro.societe || E.client.nom}, cellule ${E.pro.cellule}, ${SITE.adresse}. L'accueil du parc réceptionne en votre absence.`, `Delivery address: ${E.pro.societe || E.client.nom}, unit ${E.pro.cellule}, ${SITE.adresse}. Site reception signs for it when you're out.`) : L(`Faites livrer à : ${SITE.adresse}, à votre nom, box ${E ? E.box.nom : ""}. L'accueil réceptionne et vous prévient.`, `Delivery address: ${SITE.adresse}, in your name, unit ${E ? E.box.nom : ""}. Reception signs for it and lets you know.`));
   const a = SITE.acces;
   $("#acces-liste").innerHTML = a === null ? `<li class="mute">${L("Accès indisponibles pour le moment.", "Access unavailable right now.")}</li>` : a.length ? a.map(v => `<li><span class="av" aria-hidden="true">${sur((v.nom || "?").trim()[0].toUpperCase())}</span><span class="ct"><b>${sur(v.nom)}</b><small class="mute">${sur(motifTrad(v.motif))} · ${jour(v.quand)} · ${heure(v.quand)}</small></span><span class="code-a">${v.arrive ? L("Arrivé", "Arrived") : v.code ? `${L("Code", "Code")} ${sur(v.code)}` : L("Accès envoyé", "Access sent")}</span></li>`).join("") : `<li class="vide mute">${L("Aucun accès prévu.", "No access planned.")}</li>`;
 }
@@ -520,7 +623,7 @@ $("#form-autoriser").addEventListener("submit", async e => {
 chargerSite();
 
 // Plan, une fois l'état connu.
-const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.box.etage, E.box.nom); } }, 200);
+const attendre = setInterval(() => { if (E) { clearInterval(attendre); if (!E.pro) plan(E.box.etage, E.box.nom); } }, 200);
 
 // ---------- Aide (helpdesk Nexudus) ----------
 const sur = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

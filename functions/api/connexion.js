@@ -2,10 +2,11 @@
 //   POST { email, mot_de_passe } → identifiants du portail Nexudus, vérifiés par Nexudus lui-même (jeton OAuth) ;
 //                                   le client doit avoir un contrat StockBox en cours.
 //   POST { demo: true }          → compte de démonstration (Camille Laurent, box 220).
+//   POST { demo: "pro" }         → compte pro de démonstration (Thomas Mercier, cellule A12 du parc d'activités).
 //   GET  ?sortir                 → déconnexion.
 // Le mot de passe n'est ni stocké ni journalisé : il est seulement transmis à Nexudus pour vérification.
 import { lire, liste, json, nettoie, emailValide, limite, pret, CFG } from "../../lib/nexudus.js";
-import { cookieClient, DEMO, sortie } from "../../lib/client.js";
+import { cookieClient, DEMO, DEMO_PRO, sortie } from "../../lib/client.js";
 
 const err = (s, m) => json(s, { ok: false, erreur: m });
 const avecCookie = async (env, client, contrat, corps) => {
@@ -17,6 +18,7 @@ const avecCookie = async (env, client, contrat, corps) => {
 export async function onRequestPost({ request, env }) {
   if (!pret(env)) return err(503, "L'espace client n'est pas encore relié à Nexudus.");
   let d; try { d = await request.json(); } catch { return err(400, "Demande illisible."); }
+  if (d.demo === "pro") return avecCookie(env, DEMO_PRO.client, DEMO_PRO.contrat, { ok: true, demo: true });
   if (d.demo) return avecCookie(env, DEMO.client, DEMO.contrat, { ok: true, demo: true });
   if (d.oubli) {
     if (limite(request, "oubli", 4, 30 * 60e3)) return err(429, "Trop de demandes. Réessayez plus tard.");

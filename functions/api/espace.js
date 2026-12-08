@@ -49,6 +49,8 @@ async function boxDuContrat(env, id) {
   const [ct, cat] = await Promise.all([lire(env, `/billing/coworkercontracts/${id.contrat}`), catalogue(env)]);
   if (Number(ct.CoworkerId) !== id.client) throw new Error("Contrat sans rapport avec ce client.");
   const nom = String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0].trim();
+  const cellule = !nom && (String(ct.Notes || "").match(/Cellule\s+([A-Z]?\d+)/i) || [])[1];
+  if (cellule) return { boxId: null, nom: cellule, pro: true };
   const u = Object.values(cat.etages).flat().find(x => x.nom === nom);
   if (!u) throw pub(409, "Aucun box n'est rattaché à ce contrat.");
   return { boxId: u.id, nom };
@@ -65,6 +67,15 @@ async function etat(env, id) {
   const nomBox = String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0].trim();
   let etage = null, taille = null;
   for (const [n, l] of Object.entries(cat.etages)) { const b = l.find(x => x.nom === nomBox); if (b) { etage = n; taille = b.taille; } }
+  // Locataire de parc d'activités (contrat sans unité du plan) : la cellule et le bail sont décrits dans la note du contrat,
+  // par ex. « Cellule A12 · 160 m² · bail commercial 3-6-9 · charges 290 € HT/mois · dépôt de garantie 6 810 € ».
+  const note = String(ct.Notes || "");
+  const num = re => { const m = note.match(re); return m ? Number(m[1].replace(/\s|\u202f|\u00a0/g, "")) : null; };
+  const pro = !nomBox && /Cellule\s+([A-Z]?\d+)/i.test(note) ? {
+    cellule: note.match(/Cellule\s+([A-Z]?\d+)/i)[1], surface: num(/(\d+)\s*m²/), bail: (note.match(/bail commercial\s+([\d-]+)/i) || [])[1] || null,
+    charges: num(/charges\s+([\d\s\u202f\u00a0]+)\s*€/i), depot: num(/dépôt de garantie\s+([\d\s\u202f\u00a0]+)\s*€/i),
+    societe: cw.CompanyName || cw.BillingName || null, tva: cw.TaxIDNumber || null, activite: cw.BusinessArea || null,
+  } : null;
   const formule = cat.formules[taille] || null;
   // Une seule taille au-dessus, si un box de cette taille est libre au même étage ou ailleurs.
   const ordre = ["C", "2", "5", "10", "20"], sup = ordre[ordre.indexOf(taille) + 1];
@@ -91,14 +102,15 @@ async function etat(env, id) {
   return {
     ok: true, demo: id.demo, maj: new Date().toISOString(),
     client: { prenom: String(cw.FullName || "").split(" ")[0], nom: cw.FullName, email: id.demo ? null : cw.Email },
-    box: { nom: nomBox, etage, etageNom: etage != null ? ETAGES[etage].nom : null, taille, formule: formule ? formule.nom : ct.TariffName },
+    pro,
+    box: pro ? { nom: pro.cellule, etage: null, etageNom: null, taille: pro.surface, formule: ct.TariffName } : { nom: nomBox, etage, etageNom: etage != null ? ETAGES[etage].nom : null, taille, formule: formule ? formule.nom : ct.TariffName },
     contrat: {
-      id: ct.Id, debut: z(ct.StartDate), prix: Number(ct.PriceWithProducts ?? ct.TariffPrice ?? 0), loyer: Number(ct.TariffPrice || (formule && formule.prix) || 0),
+      id: ct.Id, debut: z(ct.StartDate), prix: Number(ct.PriceWithProducts ?? ct.TariffPrice ?? 0) + (pro && pro.charges || 0), loyer: Number(ct.TariffPrice || (formule && formule.prix) || 0),
       prochaineEcheance: prochaine(z(ct.RenewalDate || ct.InvoicedPeriod), ct.BillingDay), fin: z(ct.CancellationDate), preavisJours: ct.CancellationLimitDays ?? 15,
     },
     assurance: assurance ? { nom: assurance.nom, prix: assurance.prix } : null,
     assurances: cat.produits.assurances,
-    plusGrand,
+    plusGrand: pro ? null : plusGrand,
     factures: factures.filter(f => !f.Void && !f.Draft).map(f => ({ id: f.Id, numero: f.InvoiceNumber, date: z(f.CreatedOn), echeance: z(f.DueDate), total: Number(f.TotalAmount ?? f.Total ?? 0), du: Number(f.DueAmount ?? (f.Paid ? 0 : f.TotalAmount) ?? 0), payee: !!f.Paid })),
     moyen,
     preavis: pv ? { demande: z(pv.CreatedOn), fin: pvFin ? `${pvFin[3]}-${pvFin[2]}-${pvFin[1]}T12:00:00Z` : null } : null,
@@ -228,6 +240,21 @@ export async function document(env, id, quoi, fid) {
 <tr><th>Déjà réglé</th><td>${Number(f.PaidAmount || 0)} €</td></tr>
 <tr><th>Reste à régler</th><td><b>${Number(f.DueAmount ?? 0)} €</b>${f.Paid ? "" : ` · échéance le ${dateFr(z(f.DueDate))}`}</td></tr></table>
 <p class="petit">Facture originale et paiement en ligne : portail membre StockBox, rubrique Factures.</p>`;
+  } else if (e.pro) {
+    // Locataire du parc d'activités : bail commercial (extrait) reconstitué depuis le contrat et la fiche Nexudus.
+    const p = e.pro, annuel = e.contrat.loyer * 12, eu = n => n == null ? "—" : `${Number(n).toLocaleString("fr-FR")} € HT`;
+    titre = "Bail commercial · extrait";
+    corps = `<p class="ent">Bail n° ${ref} · cellule ${echap(p.cellule)}</p>
+<table><tr><th>Bailleur</th><td>StockBox Parc d'activités, 14 passage des Malles, 93400 Saint-Ouen</td></tr>
+<tr><th>Preneur</th><td>${echap(p.societe || c.FullName)}${p.tva ? ` · TVA ${echap(p.tva)}` : ""}<br>représentée par ${echap(c.FullName)}${c.Position ? `, ${echap(c.Position.toLowerCase())}` : ""}</td></tr>
+<tr><th>Locaux</th><td>Cellule ${echap(p.cellule)} · ${p.surface} m² (atelier en rez-de-chaussée, bureaux en mezzanine) · porte sectionnelle sur quai</td></tr>
+<tr><th>Destination</th><td>${echap(p.activite || "Activité artisanale")}, stockage et bureaux d'accompagnement</td></tr>
+<tr><th>Durée</th><td>Bail commercial ${echap(p.bail || "3-6-9")} : neuf ans à compter du ${dateFr(e.contrat.debut)}, résiliable par le preneur à chaque période triennale avec six mois de préavis</td></tr>
+<tr><th>Loyer</th><td>${eu(annuel)} par an, soit ${eu(e.contrat.loyer)} par mois, payable mensuellement à terme à échoir</td></tr>
+<tr><th>Charges</th><td>Provision de ${eu(p.charges)} par mois (entretien des parties communes, voirie, éclairage, contrôle d'accès), régularisée chaque année</td></tr>
+<tr><th>Indexation</th><td>Annuelle, sur l'indice des loyers des activités tertiaires (ILAT)</td></tr>
+<tr><th>Dépôt de garantie</th><td>${eu(p.depot)}, soit trois mois de loyer</td></tr></table>
+<p class="petit">Extrait établi à partir du bail enregistré dans Nexudus. L'exemplaire signé fait foi.</p>`;
   } else {
     titre = "Contrat de location de box";
     corps = `<p class="ent">Contrat n° ${ref}</p>
@@ -371,7 +398,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
     try {
       const fichiers = await dossier(env, id);
       // Contrat ou attestation absents du dossier : rangés dans Nexudus après la réponse (requête à part, pour rester léger).
-      if (!fichiers.some(f => f.type === "contrat") || !fichiers.some(f => f.type === "assurance")) waitUntil(ranger(env, id, fichiers).catch(e => console.error("ranger", e.message)));
+      const cellule = !String((await lire(env, `/billing/coworkercontracts/${id.contrat}`).catch(() => ({}))).FloorPlanDeskNames || "").trim();
+      if (!cellule && (!fichiers.some(f => f.type === "contrat") || !fichiers.some(f => f.type === "assurance"))) waitUntil(ranger(env, id, fichiers).catch(e => console.error("ranger", e.message)));
       return json(200, { ok: true, fichiers });
     }
     catch (e) { console.error("dossier", e.message); return err(502, "Nexudus ne répond pas pour le moment."); }
@@ -438,7 +466,7 @@ async function atlas(env, id, d, request) {
   const systeme = `Tu es Atlas, l'assistant de StockBox Saint-Ouen, dans l'espace client de ${compte.client.nom}. Nous sommes le ${tz} (heure de Paris).
 Tu connais son compte (lu dans Nexudus) et tu peux agir pour lui avec tes outils : ouvrir le portail du centre (son box est fermé par son propre cadenas, tu ne peux pas l'ouvrir), préparer une venue (cartons, ruban, papier bulle, utilitaire, aide au chargement facturés ; chariot et quai offerts), demander un box plus grand ou une autre assurance, donner son préavis, ouvrir une demande au helpdesk, modifier ses coordonnées, envoyer un lien de mot de passe, lire son historique.
 Prix des produits de venue : cartons 2,50 € pièce, ruban et marqueur 4,90 €, papier bulle 10 m 7,90 €, utilitaire 12 m³ 39 € les 3 h (1 maximum), aide au chargement 35 € l'heure, chariot et quai offerts. Créneaux de 2 h de 6h à 22h (index 0 = 6h-8h … 7 = 20h-22h), pas un créneau déjà commencé, dans les 30 jours.
-Règles : ${d.langue === "en" ? "réponds en anglais britannique, ton courtois (le client utilise l'espace en anglais ; les noms de produits et la FAQ sont en français, traduis-les)" : "français, vouvoiement"}, 1 à 4 phrases, chaleureux et précis, pas d'emoji, pas de titres. Tu n'affirmes que ce qui est dans le COMPTE, la FAQ ou les résultats d'outils. Avant toute action payante, un préavis, un changement d'assurance ou de box, ou une modification de fiche : récapitule (avec le total) et attends un oui explicite. Ouvrir le portail, lire le compte ou l'historique : fais-le directement. Après une action, dis clairement ce qui a été enregistré dans Nexudus. Si un outil échoue, dis-le simplement et propose d'ouvrir une demande.${compte.demo ? "\nC'est le compte de démonstration de Camille : tout fonctionne réellement dans Nexudus, mais le préavis n'y change pas le contrat." : ""}
+Règles : ${d.langue === "en" ? "réponds en anglais britannique, ton courtois (le client utilise l'espace en anglais ; les noms de produits et la FAQ sont en français, traduis-les)" : "français, vouvoiement"}, 1 à 4 phrases, chaleureux et précis, pas d'emoji, pas de titres. Tu n'affirmes que ce qui est dans le COMPTE, la FAQ ou les résultats d'outils. Avant toute action payante, un préavis, un changement d'assurance ou de box, ou une modification de fiche : récapitule (avec le total) et attends un oui explicite. Ouvrir le portail, lire le compte ou l'historique : fais-le directement. Après une action, dis clairement ce qui a été enregistré dans Nexudus. Si un outil échoue, dis-le simplement et propose d'ouvrir une demande.${compte.pro ? `\nCe client n'est pas un particulier avec un box : c'est ${compte.pro.societe || "une entreprise"} (${compte.pro.activite || "activité artisanale"}), locataire de la cellule d'activité ${compte.pro.cellule} (${compte.pro.surface} m²) du parc d'activités, en bail commercial ${compte.pro.bail || "3-6-9"}. Parle de cellule, de bail, de loyer HT et de charges, de porte sectionnelle, de quai et de livraisons ; ne propose ni box plus grand, ni assurance du contenu, ni inventaire. Pour un problème technique, propose « Signaler un problème » ; pour un livreur ou un salarié, « Donner un accès ».` : ""}${compte.demo ? `\nC'est un compte de démonstration : tout fonctionne réellement dans Nexudus, mais le préavis n'y change pas le contrat.` : ""}
 COMPTE : ${JSON.stringify({ client: compte.client.nom, box: compte.box, contrat: compte.contrat, assurance: compte.assurance, assurances_possibles: compte.assurances, box_plus_grand_libre: compte.plusGrand, factures: compte.factures, dernier_passage: compte.dernierPassage, prochaine_venue: compte.prochaineVenue })}
 FAQ : ${JSON.stringify(questions.map(q => ({ q: q.question, r: String(q.reponse).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() })))}`;
   const faits = new Set();
@@ -503,7 +531,7 @@ async function agir(env, id, d) {
   }
   if (d.action === "panne") {
     const b = await boxDuContrat(env, id);
-    return await signalerPanne(env, id, d, b.nom);
+    return await signalerPanne(env, id, d, b.nom, b.pro ? "cellule" : "box");
   }
   if (d.action === "colis-retire") { await retirerColis(env, id, Number(d.colis)); return {}; }
   if (d.action === "acces") return { acces: await donnerAcces(env, id, d) };
@@ -512,7 +540,7 @@ async function agir(env, id, d) {
     if (nom.length < 2) throw pub(400, "Indiquez le nom de la personne.");
     const b = await boxDuContrat(env, id);
     await nx(env, "POST", "/support/helpdeskmessages", { BusinessId: CFG.business, CoworkerId: id.client, HelpDeskDepartmentId: AIDE[0].id, Priority: 2,
-      Subject: `Personne autorisée · ${nom} · box ${b.nom}`, MessageText: `Demande faite depuis l'espace client.\nAjouter ${nom}${contact ? " (" + contact + ")" : ""} comme personne autorisée pour le box ${b.nom} : accès permanent au portail.` });
+      Subject: `Personne autorisée · ${nom} · ${b.pro ? "cellule" : "box"} ${b.nom}`, MessageText: `Demande faite depuis l'espace client.\nAjouter ${nom}${contact ? " (" + contact + ")" : ""} comme personne autorisée pour ${b.pro ? "la cellule" : "le box"} ${b.nom} : accès permanent au portail${b.pro ? " et badge" : ""}.` });
     return {};
   }
   if (d.action === "inventaire-ajout") {
