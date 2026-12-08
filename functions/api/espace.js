@@ -44,12 +44,21 @@ function prochaine(date, jourFact) {
   return isoZ(d);
 }
 
+// Cellule de parc d'activités rattachée à un contrat : unité « A<n> » du plan Nexudus « Parc d'activités »,
+// ou, à défaut d'unité, « Cellule A12 » dans la note du contrat.
+const RE_CELLULE = /^A\d+$/i;
+function celluleDe(ct) {
+  const nom = String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0].trim();
+  if (RE_CELLULE.test(nom)) return nom.toUpperCase();
+  return !nom ? (String(ct.Notes || "").match(/Cellule\s+([A-Z]?\d+)/i) || [])[1] || null : null;
+}
+
 // Box du contrat : son nom et l'id de l'unité du plan Nexudus.
 async function boxDuContrat(env, id) {
   const [ct, cat] = await Promise.all([lire(env, `/billing/coworkercontracts/${id.contrat}`), catalogue(env)]);
   if (Number(ct.CoworkerId) !== id.client) throw new Error("Contrat sans rapport avec ce client.");
   const nom = String(ct.FloorPlanDeskNames || "").split(/[,;]/)[0].trim();
-  const cellule = !nom && (String(ct.Notes || "").match(/Cellule\s+([A-Z]?\d+)/i) || [])[1];
+  const cellule = celluleDe(ct);
   if (cellule) return { boxId: null, nom: cellule, pro: true };
   const u = Object.values(cat.etages).flat().find(x => x.nom === nom);
   if (!u) throw pub(409, "Aucun box n'est rattaché à ce contrat.");
@@ -71,8 +80,9 @@ async function etat(env, id) {
   // par ex. « Cellule A12 · 160 m² · bail commercial 3-6-9 · charges 290 € HT/mois · dépôt de garantie 6 810 € ».
   const note = String(ct.Notes || "");
   const num = re => { const m = note.match(re); return m ? Number(m[1].replace(/\s|\u202f|\u00a0/g, "")) : null; };
-  const pro = !nomBox && /Cellule\s+([A-Z]?\d+)/i.test(note) ? {
-    cellule: note.match(/Cellule\s+([A-Z]?\d+)/i)[1], surface: num(/(\d+)\s*m²/), bail: (note.match(/bail commercial\s+([\d-]+)/i) || [])[1] || null,
+  const celluleNom = celluleDe(ct);
+  const pro = celluleNom ? {
+    cellule: celluleNom, surface: Number(ct.DeskSize) || num(/(\d+)\s*m²/), bail: (note.match(/bail commercial\s+([\d-]+)/i) || [])[1] || null,
     charges: num(/charges\s+([\d\s\u202f\u00a0]+)\s*€/i), depot: num(/dépôt de garantie\s+([\d\s\u202f\u00a0]+)\s*€/i),
     societe: cw.CompanyName || cw.BillingName || null, tva: cw.TaxIDNumber || null, activite: cw.BusinessArea || null,
   } : null;
@@ -398,7 +408,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     try {
       const fichiers = await dossier(env, id);
       // Contrat ou attestation absents du dossier : rangés dans Nexudus après la réponse (requête à part, pour rester léger).
-      const cellule = !String((await lire(env, `/billing/coworkercontracts/${id.contrat}`).catch(() => ({}))).FloorPlanDeskNames || "").trim();
+      const cellule = !!celluleDe(await lire(env, `/billing/coworkercontracts/${id.contrat}`).catch(() => ({ FloorPlanDeskNames: "?" })));
       if (!cellule && (!fichiers.some(f => f.type === "contrat") || !fichiers.some(f => f.type === "assurance"))) waitUntil(ranger(env, id, fichiers).catch(e => console.error("ranger", e.message)));
       return json(200, { ok: true, fichiers });
     }
