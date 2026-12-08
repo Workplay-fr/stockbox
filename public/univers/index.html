@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StockBox · Choisir un univers</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#072A21">
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--em:#0F5C45;--tg:#F28C28;--t:"Bricolage Grotesque",system-ui,sans-serif;--f:"Instrument Sans",system-ui,sans-serif;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:#072A21;color:#fff;font:400 17px/1.5 var(--f);-webkit-font-smoothing:antialiased;min-height:100dvh;display:flex;flex-direction:column}
+:focus-visible{outline:3px solid var(--tg);outline-offset:4px;border-radius:10px}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px max(20px,calc((100vw - 1240px)/2))}
+.logo{display:flex;align-items:center;gap:10px;font:700 22px/1 var(--t);letter-spacing:-.02em;color:#fff;text-decoration:none}
+.langue{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;text-decoration:none;font:600 13px/1 var(--f);border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08)}
+main{flex:1;width:min(1240px,calc(100vw - 40px));margin:0 auto;display:flex;flex-direction:column;padding:20px 0 40px}
+h1{font:700 clamp(34px,4.4vw,58px)/1.02 var(--t);letter-spacing:-.03em;margin:0 0 10px}
+.sous{color:rgba(255,255,255,.7);margin:0 0 30px;font-size:17px}
+.deux{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:18px;min-height:520px}
+.u{position:relative;display:flex;flex-direction:column;justify-content:flex-end;border-radius:28px;overflow:hidden;text-decoration:none;color:#fff;padding:32px;isolation:isolate;border:1px solid rgba(255,255,255,.14);transition:transform .5s var(--ease),border-color .3s}
+.u:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.4)}
+.u .vis{position:absolute;inset:0;z-index:-2;transition:transform 1.2s var(--ease)}
+.u:hover .vis{transform:scale(1.03)}
+.u-stock .vis{background:url(/img/facade.webp) center 40%/cover}
+.u-stock::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,42,33,0) 30%,rgba(7,42,33,.78) 58%,rgba(7,42,33,.97) 100%)}
+.u-parc{background:radial-gradient(120% 90% at 80% 0%,#14684F,#0A3B2E 60%)}
+.u-parc .vis{bottom:auto;height:62%;display:grid;place-items:center;padding:36px 40px 0}
+.u-parc .vis svg{width:auto;max-width:100%;max-height:100%;height:auto}
+
+.u h2{font:700 clamp(30px,3vw,42px)/1 var(--t);letter-spacing:-.025em;margin:0 0 10px}
+.u p{margin:0 0 22px;color:rgba(255,255,255,.82);max-width:28em}
+.aller{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:999px;background:var(--tg);color:#1d1306;font-weight:600;font-size:15.5px}
+.aller svg{transition:transform .3s var(--ease)}.u:hover .aller svg{transform:translateX(3px)}
+.note{color:rgba(255,255,255,.55);font-size:13.5px;margin:22px 0 0}
+@media (max-width:760px){.deux{grid-template-columns:1fr;min-height:0}.u{min-height:400px;padding:24px}.u-parc .vis{height:52%;padding:22px 22px 0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/univers/"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z" fill="#F28C28"/><path d="M16 3 28 9.5 16 16 4 9.5Z" fill="#FFB061"/><path d="M16 16v13L4 22.5v-13Z" fill="#D9741A"/></svg>StockBox</a>
+  <a class="langue" href="/en/univers/" hreflang="en" lang="en">EN</a>
+</header>
+<main>
+  <h1>Quel univers voulez-vous visiter ?</h1>
+  <p class="sous">Deux démonstrateurs, branchés sur la même localisation Nexudus.</p>
+  <div class="deux">
+    <a class="u u-stock" href="/">
+      <div class="vis" role="img" aria-label="La façade du centre StockBox de Saint-Ouen"></div>
+      <h2>Self-stockage</h2>
+      <p>Box de 1 à 20 m² dans un immeuble, choisis sur le plan et réservés en ligne, au mois.</p>
+      <span class="aller">Entrer dans le self-stockage <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    </a>
+    <a class="u u-parc" href="/parcs/">
+      <div class="vis"><svg viewBox="0 0 600 440" aria-hidden="true"><rect width="600" height="440" rx="22" fill="#0B4535"/><rect y="196" width="600" height="48" fill="#0D5340"/><path d="M20 220H580" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="14 10"/><rect x="0" y="200" width="7" height="40" fill="#F28C28"/><rect x="593" y="200" width="7" height="40" fill="#F28C28"/><rect x="42" y="60" width="35" height="130" rx="6" fill="#1A6A53"/><rect x="81" y="60" width="35" height="130" rx="6" fill="#1A6A53"/><rect x="121" y="60" width="35" height="130" rx="6" fill="#F6F2EA"/><rect x="160" y="60" width="46" height="130" rx="6" fill="#1A6A53"/><rect x="210" y="60" width="46" height="130" rx="6" fill="#1A6A53"/><rect x="259" y="60" width="46" height="130" rx="6" fill="#1A6A53"/><rect x="309" y="60" width="46" height="130" rx="6" fill="#F6F2EA"/><rect x="359" y="60" width="58" height="130" rx="6" fill="#1A6A53"/><rect x="421" y="60" width="58" height="130" rx="6" fill="#F6F2EA"/><rect x="483" y="60" width="75" height="130" rx="6" fill="#1A6A53"/><rect x="42" y="250" width="75" height="130" rx="6" fill="#1A6A53"/><rect x="121" y="250" width="58" height="130" rx="6" fill="#F6F2EA"/><rect x="183" y="250" width="58" height="130" rx="6" fill="#1A6A53"/><rect x="245" y="250" width="46" height="130" rx="6" fill="#1A6A53"/><rect x="295" y="250" width="46" height="130" rx="6" fill="#F6F2EA"/><rect x="345" y="250" width="46" height="130" rx="6" fill="#1A6A53"/><rect x="394" y="250" width="46" height="130" rx="6" fill="#1A6A53"/><rect x="444" y="250" width="35" height="130" rx="6" fill="#1A6A53"/><rect x="483" y="250" width="35" height="130" rx="6" fill="#F6F2EA"/><rect x="523" y="250" width="35" height="130" rx="6" fill="#1A6A53"/></svg></div>
+      <h2>Parc d'activités</h2>
+      <p>Cellules de 100 à 400 m² pour artisans et PME, en bail commercial, avec un espace locataire.</p>
+      <span class="aller">Entrer dans le parc <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    </a>
+  </div>
+  <p class="note">Vous pourrez changer d'univers à tout moment depuis l'en-tête du site.</p>
+</main>
+</body>
+</html>

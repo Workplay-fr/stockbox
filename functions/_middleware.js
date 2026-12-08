@@ -15,6 +15,8 @@ function egal(a, b) { if (a.length !== b.length) return false; let r = 0; for (l
 const lireCookie = (req, nom) => (req.headers.get("cookie") || "").split(/;\s*/).map(c => c.split("=")).find(([k]) => k === nom)?.[1] || "";
 const sur = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const versInterne = s => (typeof s === "string" && s.startsWith("/") && !s.startsWith("//") ? s : "/");
+// Entrée par l'accueil : le visiteur choisit d'abord son univers (self-stockage ou parc d'activités).
+const apres = s => (s === "/" ? "/univers/" : s === "/en/" ? "/en/univers/" : s);
 
 export async function onRequest({ request, env, next, waitUntil }) {
   const url = new URL(request.url), p = url.pathname;
@@ -34,14 +36,14 @@ export async function onRequest({ request, env, next, waitUntil }) {
       if (!secrets.length) return page(suite, "L'accès n'est pas encore configuré. Revenez un peu plus tard.", 503, email, true);
       const saisi = await jeton(mdp);
       const bon = jetons.find(j => egal(saisi, j));
-      if (bon) return new Response(null, { status: 303, headers: { location: suite, "set-cookie": `${COOKIE}=${bon}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
+      if (bon) return new Response(null, { status: 303, headers: { location: apres(suite), "set-cookie": `${COOKIE}=${bon}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
       await new Promise(r => setTimeout(r, 700));
       return page(suite, "Ce mot de passe n'est pas le bon.", 401, email, true);
     }
     if (!/^[^\s@<>"]{1,64}@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) return page(suite, "Indiquez une adresse e-mail valide.", 400, email);
     const r = await demanderAcces({ email, site: "stockbox", ts: String((f && f.get("cf-turnstile-response")) || ""), page: suite, req: request });
     if (!r.ok) return page(suite, r.erreur === "robot" ? "La vérification anti-robot n'a pas abouti. Réessayez." : "L'accès est momentanément indisponible. Réessayez dans un instant.", 403, email);
-    return new Response(null, { status: 303, headers: { location: suite, "set-cookie": `${COOKIE}=${await cookieEmail(secrets[0] || "stockbox", email, r.jeton)}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
+    return new Response(null, { status: 303, headers: { location: apres(suite), "set-cookie": `${COOKIE}=${await cookieEmail(secrets[0] || "stockbox", email, r.jeton)}; Path=/; Max-Age=${DUREE}; HttpOnly; Secure; SameSite=Lax` } });
   }
 
   const recu = lireCookie(request, COOKIE);

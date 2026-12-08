@@ -25,6 +25,9 @@ T = [
     ('<a class="logo" href="/" aria-label="StockBox, accueil">', '<a class="logo" href="/en/" aria-label="StockBox, home">'),
     ('<a class="langue" href="/en/" hreflang="en" lang="en" aria-label="English version">EN</a>',
      '<a class="langue" href="/" hreflang="fr" lang="fr" aria-label="Version française">FR</a>'),
+    ('<a class="langue univers-l" href="/univers/" title="Changer d\'univers" aria-label="Changer d\'univers : parc d\'activités">',
+     '<a class="langue univers-l" href="/en/univers/" title="Switch universe" aria-label="Switch universe: business park">'),
+    ("<span>Parc d'activités</span></a>", "<span>Business park</span></a>"),
     ('aria-label="Connexion à mon espace client" title="Mon espace client"', 'aria-label="Sign in to my account" title="My account"'),
     # Premier écran
     ('alt="Le centre StockBox de Saint-Ouen au crépuscule, façade de brique et grandes fenêtres vertes éclairées"',
