@@ -8,6 +8,7 @@
 import { qui } from "../../lib/client.js";
 import { lister as listerInv, ajouter as ajouterInv, retirer as retirerInv, photo as photoInv } from "../../lib/inventaire.js";
 import { annonces } from "../../lib/annonces.js";
+import { signalerPanne, colis, retirerColis, acces, donnerAcces } from "../../lib/site.js";
 import { dossier, ranger, lireMandat, ibanValide, signerMandat } from "../../lib/dossier.js";
 import { nx, lire, liste, catalogue, pret, json, limite, isoZ, CFG, ETAGES } from "../../lib/nexudus.js";
 
@@ -353,6 +354,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
       return new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "private, max-age=3600" } });
     } catch (e) { console.error("photo", e.message); return new Response("", { status: 404 }); }
   }
+  if (q.has("site")) {
+    // Colis et accès ponctuels du client : deux lectures légères, chacune peut échouer sans bloquer l'autre.
+    const [c, a] = await Promise.all([colis(env, id).catch(e => (console.error("colis", e.message), null)), acces(env, id).catch(e => (console.error("acces", e.message), null))]);
+    return json(200, { ok: true, colis: c, acces: a, adresse: "StockBox Saint-Ouen, 14 passage des Malles, 93400 Saint-Ouen" });
+  }
   if (q.has("annonces")) {
     try { return json(200, { ok: true, annonces: await annonces(env) }); }
     catch (e) { console.error("annonces", e.message); return json(200, { ok: true, annonces: [], detail: e.message }); }
@@ -494,6 +500,20 @@ async function agir(env, id, d) {
     });
     const [jj, mm, aaaa] = finFr.split("/");
     return { fin: `${aaaa}-${mm}-${jj}T12:00:00Z` };
+  }
+  if (d.action === "panne") {
+    const b = await boxDuContrat(env, id);
+    return await signalerPanne(env, id, d, b.nom);
+  }
+  if (d.action === "colis-retire") { await retirerColis(env, id, Number(d.colis)); return {}; }
+  if (d.action === "acces") return { acces: await donnerAcces(env, id, d) };
+  if (d.action === "autoriser") {
+    const nom = String(d.nom || "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 80), contact = String(d.contact || "").trim().slice(0, 120);
+    if (nom.length < 2) throw pub(400, "Indiquez le nom de la personne.");
+    const b = await boxDuContrat(env, id);
+    await nx(env, "POST", "/support/helpdeskmessages", { BusinessId: CFG.business, CoworkerId: id.client, HelpDeskDepartmentId: AIDE[0].id, Priority: 2,
+      Subject: `Personne autorisée · ${nom} · box ${b.nom}`, MessageText: `Demande faite depuis l'espace client.\nAjouter ${nom}${contact ? " (" + contact + ")" : ""} comme personne autorisée pour le box ${b.nom} : accès permanent au portail.` });
+    return {};
   }
   if (d.action === "inventaire-ajout") {
     const nom = String(d.nom || "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);

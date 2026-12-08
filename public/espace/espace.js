@@ -26,6 +26,8 @@ const MSG_EN = {
   "Atlas est momentanément indisponible. Réessayez dans un instant.": "Atlas is temporarily unavailable. Please try again shortly.", "Atlas n'est pas disponible pour le moment.": "Atlas is not available right now.",
   "Nexudus n'a pas pu enregistrer l'action. Réessayez dans un instant.": "Nexudus could not save this action. Please try again shortly.",
   "Session expirée. Rechargez la page pour vous reconnecter.": "Session expired. Reload the page to sign in again.",
+  "Choisissez le type de problème.": "Choose the type of problem.", "Ce colis n'est pas à votre nom.": "This parcel is not in your name.", "Indiquez le nom de la personne.": "Enter the person's name.",
+  "Indiquez l'e-mail de la personne : Nexudus lui envoie son accès.": "Enter the person's email: Nexudus sends them their access.",
 };
 const tr = m => (EN && MSG_EN[m]) || m;
 const T = (k, v) => document.querySelectorAll(`[data-t="${k}"]`).forEach(e => { e.textContent = v; });
@@ -378,6 +380,144 @@ $("#annonce-d").addEventListener("click", e => {
   const m = e.target.closest("[data-masquer-an]"); if (m) { masquer(+m.dataset.masquerAn); $("#annonce-d").close(); }
 });
 chargerAnnonces();
+
+// ---------- Vie du site (pros) : signaler un problème, colis, accès ponctuels ----------
+const fermerDlg = id => $(id).close();
+document.querySelectorAll("#modale-panne [data-fermer], #modale-acces [data-fermer], #modale-autoriser [data-fermer]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+const nomEtage = n => Number(n) === 0 ? L("RDC", "Ground floor") : L(`Étage ${n}`, `Floor ${n}`);
+// Une heure de Paris (jour ISO + heure) en date UTC, pour Nexudus.
+function heureDeParis(iso, h) {
+  const d = new Date(`${iso}T${String(h).padStart(2, "0")}:00:00Z`);
+  const p = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Paris" })), u = new Date(d.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(d - (p - u));
+}
+
+// --- Signaler un problème : type, endroit sur le plan, photo, quelques mots -> ticket helpdesk ---
+const TYPES_PANNE = [["porte", L("Porte du box", "Unit door")], ["portail", L("Portail ou accès", "Gate or access")], ["electricite", L("Électricité", "Electricity")], ["fuite", L("Fuite d'eau", "Water leak")], ["proprete", L("Propreté", "Cleanliness")], ["autre", L("Autre", "Other")]];
+let ZONES = null, PN = { type: null, etage: null, lieu: "", repere: "", photo: null };
+const centre = pts => [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+async function ouvrirPanne() {
+  if (!ZONES) ZONES = await fetch("/data/zones.json").then(r => r.json()).catch(() => null);
+  const monEtage = E && E.box.etage != null ? String(E.box.etage) : "0";
+  PN = { type: null, etage: monEtage, lieu: "", repere: "", photo: null };
+  $("#pn-types").innerHTML = TYPES_PANNE.map(([k, l]) => `<button type="button" class="chip" aria-pressed="false" data-type="${k}">${l}</button>`).join("");
+  $("#pn-raccourcis").innerHTML = [[L("Portail d'entrée", "Entrance gate"), "portail"], [L("Quai de chargement", "Loading bay"), "quai"], [L("Ascenseur", "Lift"), "ascenseur"]].map(([l]) => `<button type="button" class="lien-b" data-lieu="${l}">${l}</button>`).join("");
+  $("#pn-texte").value = ""; $("#pn-fichier").value = ""; $("#pn-apercu").hidden = true; $(".pn-photo").classList.remove("pris"); $("#pn-retour").innerHTML = "";
+  dessinerEtages(); placerPin(E ? E.box.nom : null);
+  $("#modale-panne").showModal();
+}
+function dessinerEtages() {
+  const et = ZONES ? Object.keys(ZONES.etages) : [];
+  $("#pn-etages").innerHTML = et.map(n => `<button type="button" class="chip" aria-pressed="${n === PN.etage}" data-etage="${n}">${nomEtage(n)}</button>`).join("");
+  const z = ZONES && ZONES.etages[PN.etage] || {};
+  $("#pn-plan").innerHTML = `<img src="/img/etage-${PN.etage}.webp" alt="" width="1536" height="1024"><svg viewBox="0 0 1536 1024" aria-label="${L("Plan de l'étage : touchez l'endroit du problème", "Floor plan: tap where the problem is")}" role="img">
+    ${E && String(E.box.etage) === PN.etage && z[E.box.nom] ? `<polygon class="mien" points="${z[E.box.nom].map(q => q.join(",")).join(" ")}"/>` : ""}<g id="pn-pin"></g></svg>`;
+}
+// Le repère : sur un box (le plus proche du point touché), ou sur un lieu commun.
+function placerPin(nomBox, xy) {
+  const z = ZONES && ZONES.etages[PN.etage] || {};
+  if (!xy && nomBox && z[nomBox]) xy = centre(z[nomBox]);
+  if (!xy) { $("#pn-pin").innerHTML = ""; return; }
+  if (!nomBox) { let best = null, dmin = 1e9; for (const [n, pts] of Object.entries(z)) { const [cx, cy] = centre(pts), dd = (cx - xy[0]) ** 2 + (cy - xy[1]) ** 2; if (dd < dmin) { dmin = dd; best = n; } } nomBox = best; }
+  const mien = E && nomBox === E.box.nom && String(E.box.etage) === PN.etage;
+  PN.lieu = nomBox ? (mien ? L(`Devant mon box ${nomBox}`, `At my unit ${nomBox}`) : L(`Près du box ${nomBox}`, `Near unit ${nomBox}`)) + `, ${nomEtage(PN.etage).toLowerCase()}` : nomEtage(PN.etage);
+  PN.repere = `${nomEtage(PN.etage)} · x ${Math.round(xy[0])}, y ${Math.round(xy[1])}`;
+  $("#pn-pin").innerHTML = `<circle cx="${xy[0]}" cy="${xy[1]}" r="34" class="halo"/><path class="pin" transform="translate(${xy[0] - 24},${xy[1] - 62}) scale(2)" d="M12 31s-10-9.6-10-17a10 10 0 0 1 20 0c0 7.4-10 17-10 17z"/><circle cx="${xy[0]}" cy="${xy[1] - 34}" r="8" fill="#fff"/>`;
+  T("pn-lieu", PN.lieu);
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-panne]")) { e.preventDefault(); ouvrirPanne(); } });
+$("#pn-types").addEventListener("click", e => { const b = e.target.closest("[data-type]"); if (!b) return; PN.type = b.dataset.type; $("#pn-types").querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("#pn-etages").addEventListener("click", e => { const b = e.target.closest("[data-etage]"); if (!b) return; PN.etage = b.dataset.etage; dessinerEtages(); placerPin(E && String(E.box.etage) === PN.etage ? E.box.nom : null); if (!(E && String(E.box.etage) === PN.etage)) { PN.lieu = nomEtage(PN.etage); PN.repere = ""; T("pn-lieu", L(`${nomEtage(PN.etage)} : touchez l'endroit sur le plan`, `${nomEtage(PN.etage)}: tap the spot on the plan`)); } });
+$("#pn-plan").addEventListener("click", e => {
+  const svg = $("#pn-plan svg"); if (!svg) return;
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  placerPin(null, [p.x, p.y]);
+});
+$("#pn-raccourcis").addEventListener("click", e => { const b = e.target.closest("[data-lieu]"); if (!b) return; PN.lieu = b.dataset.lieu; PN.repere = ""; $("#pn-pin").innerHTML = ""; T("pn-lieu", PN.lieu); });
+$("#pn-fichier").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { PN.photo = await reduire(f); const a = $("#pn-apercu"); a.src = PN.photo; a.hidden = false; $(".pn-photo").classList.add("pris"); }
+  catch (er) { PN.photo = null; $("#pn-retour").innerHTML = KO(er.message); }
+});
+$("#form-panne").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!PN.type) { $("#pn-retour").innerHTML = KO(L("Choisissez le type de problème.", "Choose the type of problem.")); return; }
+  const b = $("#pn-envoyer"); b.disabled = true; b.textContent = L("Envoi…", "Sending…");
+  try {
+    const d = await api({ action: "panne", type: PN.type, lieu: PN.lieu, repere: PN.repere, texte: $("#pn-texte").value, photo: PN.photo });
+    $("#modale-panne").close();
+    aideCharge = false; ticketOuvert = null;
+    if (location.hash !== "#aide") location.hash = "#aide"; else chargerAide();
+    setTimeout(() => { onglet("dem", true); $("#tickets").insertAdjacentHTML("afterbegin", `<div class="aide-ok">${OK(L("Problème signalé à l'équipe technique. Vous suivez l'intervention ici.", "Problem reported to the maintenance team. Follow the repair here.") + (d.photoRefusee ? L(" (La photo n'a pas pu être jointe.)", " (The photo could not be attached.)") : ""))}</div>`); }, 900);
+  } catch (er) { $("#pn-retour").innerHTML = KO(er.message); }
+  b.disabled = false; b.textContent = L("Envoyer à l'équipe technique", "Send to the maintenance team");
+});
+
+// --- Colis et accès : lus dans Nexudus (livraisons et visiteurs) ---
+let SITE = null;
+const ICO_COLIS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8M12 12v8"/></svg>`;
+function rendreSite() {
+  if (!SITE) return;
+  const c = SITE.colis;
+  if (c === null) $("#colis").innerHTML = `<p class="mute" style="margin:0">${L("Colis indisponibles pour le moment.", "Parcels unavailable right now.")}</p>`;
+  else {
+    const att = c.filter(x => !x.retire), der = c.find(x => x.retire);
+    $("#colis").innerHTML = att.length ? `<p class="colis-titre"><b>${att.length === 1 ? L("1 colis vous attend", "1 parcel is waiting for you") : L(`${att.length} colis vous attendent`, `${att.length} parcels are waiting for you`)}</b></p><ul class="colis-l">${att.map(x => `<li><span class="ci">${ICO_COLIS}</span><span class="ct"><b>${sur(x.nom)}</b><small class="mute">${L("Reçu", "Received")} ${quandCourt(x.recu)} · ${sur(x.ou)}${x.signature ? L(" · signature au retrait", " · signature on collection") : ""}</small></span><button class="btn btn-v petit" type="button" data-retire="${x.id}">${L("Récupéré", "Collected")}</button></li>`).join("")}</ul>`
+      : `<p class="colis-vide"><span class="ci">${ICO_COLIS}</span><span><b>${L("Aucun colis en attente", "No parcels waiting")}</b>${der ? `<small class="mute">${L("Dernier récupéré", "Last collected")} ${quandCourt(der.retireLe || der.recu)}</small>` : ""}</span></p>`;
+  }
+  T("colis-adr", L(`Faites livrer à : ${SITE.adresse}, à votre nom, box ${E ? E.box.nom : ""}. L'accueil réceptionne et vous prévient.`, `Delivery address: ${SITE.adresse}, in your name, unit ${E ? E.box.nom : ""}. Reception signs for it and lets you know.`));
+  const a = SITE.acces;
+  $("#acces-liste").innerHTML = a === null ? `<li class="mute">${L("Accès indisponibles pour le moment.", "Access unavailable right now.")}</li>` : a.length ? a.map(v => `<li><span class="av" aria-hidden="true">${sur((v.nom || "?").trim()[0].toUpperCase())}</span><span class="ct"><b>${sur(v.nom)}</b><small class="mute">${sur(motifTrad(v.motif))} · ${jour(v.quand)} · ${heure(v.quand)}</small></span><span class="code-a">${v.arrive ? L("Arrivé", "Arrived") : v.code ? `${L("Code", "Code")} ${sur(v.code)}` : L("Accès envoyé", "Access sent")}</span></li>`).join("") : `<li class="vide mute">${L("Aucun accès prévu.", "No access planned.")}</li>`;
+}
+const motifTrad = m => EN ? ({ "Livraison": "Delivery", "Déménageurs": "Movers", "Collaborateur": "Colleague", "Artisan, technicien": "Tradesperson" })[m] || m : m;
+async function chargerSite() {
+  try { const r = await fetch("/api/espace?site"); const d = await r.json(); if (!d.ok) throw new Error(d.erreur); SITE = d; rendreSite(); }
+  catch (er) { $("#colis").innerHTML = KO(er.message); }
+}
+$("#colis").addEventListener("click", async e => {
+  const b = e.target.closest("[data-retire]"); if (!b) return; b.disabled = true;
+  try { await api({ action: "colis-retire", colis: +b.dataset.retire }); const x = SITE.colis.find(c => c.id === +b.dataset.retire); if (x) { x.retire = true; x.retireLe = new Date().toISOString(); } rendreSite(); }
+  catch (er) { b.disabled = false; $("#colis").insertAdjacentHTML("beforeend", KO(er.message)); }
+});
+// Donner un accès ponctuel : motif, personne, jour et créneau -> visiteur Nexudus
+const MOTIFS_A = [["livraison", L("Livraison", "Delivery")], ["demenageurs", L("Déménageurs", "Movers")], ["collaborateur", L("Collaborateur", "Colleague")], ["artisan", L("Artisan", "Tradesperson")]];
+let AC = { motif: "livraison", j: 0, c: 0 };
+function dessinerAcces() {
+  $("#ac-motifs").innerHTML = MOTIFS_A.map(([k, l]) => `<button type="button" class="chip" aria-pressed="${k === AC.motif}" data-motif="${k}">${l}</button>`).join("");
+  $("#ac-jours").innerHTML = J.map((x, i) => `<button type="button" class="chip jour" aria-pressed="${i === AC.j}" data-j="${i}"><small>${x.j}</small><b>${x.n}</b></button>`).join("");
+  $("#ac-creneaux").innerHTML = C.map((x, i) => `<button type="button" class="chip" aria-pressed="${i === AC.c}" data-c="${i}"${passe(AC.j, i) ? ` disabled title="${L("Créneau déjà commencé", "Slot already started")}"` : ""}>${x}</button>`).join("");
+}
+$("#acces-donner").addEventListener("click", () => {
+  AC = { motif: "livraison", j: 0, c: 0 }; if (passe(0, 0)) { const i = CR.findIndex((_, k) => !passe(0, k)); if (i >= 0) AC.c = i; else AC.j = 1; }
+  ["#ac-nom", "#ac-email", "#ac-tel"].forEach(s => { $(s).value = ""; }); $("#ac-retour").innerHTML = "";
+  dessinerAcces(); $("#modale-acces").showModal(); $("#ac-nom").focus();
+});
+$("#form-acces").addEventListener("click", e => {
+  const m = e.target.closest("[data-motif]"), j = e.target.closest("[data-j]"), c = e.target.closest("[data-c]");
+  if (m) AC.motif = m.dataset.motif; else if (j) { AC.j = +j.dataset.j; if (passe(AC.j, AC.c)) { const i = CR.findIndex((_, k) => !passe(AC.j, k)); AC.c = i >= 0 ? i : 0; } } else if (c && !c.disabled) AC.c = +c.dataset.c; else return;
+  dessinerAcces();
+});
+$("#form-acces").addEventListener("submit", async e => {
+  e.preventDefault();
+  const b = $("#ac-envoyer"); b.disabled = true; b.textContent = L("Enregistrement dans Nexudus…", "Saving in Nexudus…");
+  try {
+    const quand = heureDeParis(J[AC.j].iso, CR[AC.c][0]).toISOString();
+    const d = await api({ action: "acces", nom: $("#ac-nom").value, email: $("#ac-email").value, tel: $("#ac-tel").value, motif: AC.motif, quand });
+    $("#modale-acces").close();
+    if (SITE && SITE.acces) { SITE.acces.push({ id: d.acces.id, nom: d.acces.nom, quand: d.acces.quand, motif: d.acces.motif, code: d.acces.code }); SITE.acces.sort((a, b) => a.quand < b.quand ? -1 : 1); rendreSite(); }
+    $("#acces-retour").innerHTML = OK(L(`Accès donné à ${sur(d.acces.nom)} pour ${J[AC.j].j.toLowerCase()} ${J[AC.j].n}, ${C[AC.c]}. ${d.acces.code ? `Son code : ${sur(d.acces.code)}.` : "Nexudus lui envoie son accès par e-mail."}`, `Access given to ${sur(d.acces.nom)} for ${J[AC.j].j} ${J[AC.j].n}, ${C[AC.c]}. ${d.acces.code ? `Their code: ${sur(d.acces.code)}.` : "Nexudus emails them their access."}`));
+  } catch (er) { $("#ac-retour").innerHTML = KO(er.message); }
+  b.disabled = false; b.textContent = L("Donner l'accès", "Give access");
+});
+$("#acces-permanent").addEventListener("click", () => { $("#au-nom").value = ""; $("#au-contact").value = ""; $("#au-retour").innerHTML = ""; $("#modale-autoriser").showModal(); $("#au-nom").focus(); });
+$("#form-autoriser").addEventListener("submit", async e => {
+  e.preventDefault(); const b = $("#au-envoyer"); b.disabled = true;
+  try { await api({ action: "autoriser", nom: $("#au-nom").value, contact: $("#au-contact").value }); $("#modale-autoriser").close(); aideCharge = false; $("#acces-retour").innerHTML = OK(L("Demande envoyée à l'équipe. Vous la suivez dans Aide, rubrique Mes demandes.", "Request sent to the team. Follow it in Help, under My requests.")); }
+  catch (er) { $("#au-retour").innerHTML = KO(er.message); }
+  b.disabled = false;
+});
+chargerSite();
 
 // Plan, une fois l'état connu.
 const attendre = setInterval(() => { if (E) { clearInterval(attendre); plan(E.box.etage, E.box.nom); } }, 200);

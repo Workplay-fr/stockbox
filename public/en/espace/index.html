@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/espace/espace.css?v=20261208154414">
+<link rel="stylesheet" href="/espace/espace.css?v=20261208160735">
 </head>
 <body>
 <div class="fond" aria-hidden="true"></div>
@@ -65,13 +65,27 @@
         </div>
         <div class="plan gl">
           <div class="img" id="plan" role="img" aria-label="Floor plan, your unit in orange"></div>
-          <div class="pied"><div><h2 style="font-size:18px" data-t="plan-titre">&nbsp;</h2><div class="mute" style="font-size:14px">Lift at the back of the hall, then follow the orange floor markings.</div></div></div>
+          <div class="pied"><div><h2 style="font-size:18px" data-t="plan-titre">&nbsp;</h2><div class="mute" style="font-size:14px">Lift at the back of the hall, then follow the orange floor markings.</div></div><button class="btn btn-v petit btn-panne" type="button" data-panne><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>Report a problem</button></div>
         </div>
       </div>
       <div class="kpis">
         <div class="kpi gl"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><small>Last visit</small><b data-t="passage">—</b><small data-t="passage-detail">Recorded in Nexudus</small></div>
         <div class="kpi gl"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></span><small>Next payment</small><b data-t="echeance">—</b><small data-t="echeance-detail">&nbsp;</small></div>
         <a class="kpi gl" href="#venues"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8"/></svg></span><small data-t="venue-sur">Coming by soon?</small><b data-t="venue-titre">Prepare my visit</b><small data-t="venue-detail">Boxes and trolley ready at your unit</small></a>
+      </div>
+      <div class="site-l">
+        <section class="gl site-c" id="carte-colis" aria-labelledby="t-colis">
+          <div class="fl"><h2 id="t-colis">My parcels</h2><span class="tag">Received at reception</span></div>
+          <div id="colis"><span class="squelette">Loading parcels</span></div>
+          <p class="mute s13 adr" id="colis-adr" data-t="colis-adr"></p>
+        </section>
+        <section class="gl site-c" id="carte-acces" aria-labelledby="t-acces">
+          <div class="fl"><h2 id="t-acces">My access</h2><span class="tag">Nexudus visitors</span></div>
+          <p class="mute s13" style="margin:0">A courier, movers, a colleague? Give them gate access for a time slot.</p>
+          <ul class="acces-liste" id="acces-liste"></ul>
+          <div class="acces-act"><button class="btn btn-tg petit" type="button" id="acces-donner">Give access</button><button class="lien-b" type="button" id="acces-permanent">Add an authorised person</button></div>
+          <div id="acces-retour" aria-live="polite"></div>
+        </section>
       </div>
       <div class="gl" style="padding:24px;display:flex;flex-direction:column;gap:12px">
         <div class="fl"><h2>What's in my unit</h2><span class="tag">Shared with the team</span></div>
@@ -172,7 +186,7 @@
     <!-- AIDE -->
     <section class="page" id="p-aide" aria-labelledby="t-aide">
       <div class="tete aide-tete"><div><div class="kick">Reply within one working day</div><h1 id="t-aide">Help.</h1><p class="chapo">Your requests go to the StockBox team's Nexudus helpdesk. You follow the reply here.</p></div>
-        <a class="urg-pill" href="tel:+33184800000"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="lg">Emergency (break-in, leak): +33 1 84 80 00 00, 24/7</span><span class="ct">Emergency</span></a></div>
+        <div class="aide-act"><button class="btn btn-v petit btn-panne aide-panne" type="button" data-panne><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/></svg>Report a problem</button><a class="urg-pill" href="tel:+33184800000"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="lg">Emergency (break-in, leak): +33 1 84 80 00 00, 24/7</span><span class="ct">Emergency</span></a></div></div>
       <div class="aide-onglets" role="tablist" aria-label="Help">
         <button role="tab" id="ao-dem" aria-controls="av-dem" aria-selected="true" data-ao="dem"><span class="lg">My requests</span><span class="ct">Requests</span> <i class="nb" id="ao-nb" hidden></i></button>
         <button role="tab" id="ao-new" aria-controls="av-new" aria-selected="false" data-ao="new"><span class="lg">New request</span><span class="ct">Write</span></button>
@@ -288,9 +302,48 @@
   </form>
 </dialog>
 
-<script type="module" src="/espace/espace.js?v=20261208154414"></script>
+<script type="module" src="/espace/espace.js?v=20261208160735"></script>
 <div class="ticker" id="ticker" hidden><span class="tk-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>News</span><button type="button" class="tk-fil" id="tk-fil" aria-label="Read the announcement"><span class="tk-piste" id="tk-piste"></span></button><button type="button" class="tk-x" id="tk-x" aria-label="Hide the announcement">×</button></div>
 <dialog class="conf annonce-d" id="annonce-d" aria-labelledby="ad-titre"><div class="gl ad-corps" id="ad-corps"></div></dialog>
+<dialog class="conf feuille-d" id="modale-panne" aria-labelledby="pn-t">
+  <form class="gl dlg-c" id="form-panne" novalidate>
+    <div class="fl"><h2 id="pn-t">Report a problem</h2><button type="button" class="atlas-x" data-fermer aria-label="Close">×</button></div>
+    <div><div class="lib">What's wrong?</div><div class="types" id="pn-types"></div></div>
+    <div><div class="lib">Where? Tap the plan</div>
+      <div class="pn-etages" id="pn-etages"></div>
+      <div class="pn-plan" id="pn-plan"></div>
+      <div class="pn-lieu" id="pn-lieu" data-t="pn-lieu" aria-live="polite"></div>
+      <div class="pn-raccourcis" id="pn-raccourcis"></div>
+    </div>
+    <div class="pn-ligne"><label class="pn-photo"><input type="file" id="pn-fichier" accept="image/*" capture="environment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><img id="pn-apercu" alt="" hidden><span>Photo</span></label>
+      <div class="champ" style="flex:1;margin:0"><label for="pn-texte" class="sr">Details</label><textarea id="pn-texte" rows="3" maxlength="1500" placeholder="A few words (optional)"></textarea></div></div>
+    <div id="pn-retour" aria-live="polite"></div>
+    <button class="btn btn-tg" type="submit" id="pn-envoyer">Send to the maintenance team</button>
+  </form>
+</dialog>
+<dialog class="conf feuille-d" id="modale-acces" aria-labelledby="ac-t">
+  <form class="gl dlg-c" id="form-acces" novalidate>
+    <div class="fl"><h2 id="ac-t">Give access</h2><button type="button" class="atlas-x" data-fermer aria-label="Close">×</button></div>
+    <div><div class="lib">Who for?</div><div class="types" id="ac-motifs"></div></div>
+    <div class="champs2"><div class="champ"><label for="ac-nom">Name</label><input id="ac-nom" maxlength="80" autocomplete="off"></div>
+      <div class="champ"><label for="ac-email">Email</label><input id="ac-email" type="email" inputmode="email" maxlength="120" autocomplete="off"></div></div>
+    <div class="champ"><label for="ac-tel">Phone (optional)</label><input id="ac-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="off"></div>
+    <div><div class="lib">When?</div><div class="jours-l" id="ac-jours"></div><div class="creneaux-l" id="ac-creneaux"></div></div>
+    <p class="mute s13" style="margin:0">The person is registered as a visitor in Nexudus and receives their access by email. Reception sees them arrive.</p>
+    <div id="ac-retour" aria-live="polite"></div>
+    <button class="btn btn-tg" type="submit" id="ac-envoyer">Give access</button>
+  </form>
+</dialog>
+<dialog class="conf feuille-d" id="modale-autoriser" aria-labelledby="au-t">
+  <form class="gl dlg-c" id="form-autoriser" novalidate>
+    <div class="fl"><h2 id="au-t">Authorised person</h2><button type="button" class="atlas-x" data-fermer aria-label="Close">×</button></div>
+    <p class="mute" style="margin:0">A partner or an employee: they get their own permanent gate access. The team approves the request.</p>
+    <div class="champ"><label for="au-nom">Name</label><input id="au-nom" maxlength="80" autocomplete="off"></div>
+    <div class="champ"><label for="au-contact">Email or phone</label><input id="au-contact" maxlength="120" autocomplete="off"></div>
+    <div id="au-retour" aria-live="polite"></div>
+    <button class="btn btn-tg" type="submit" id="au-envoyer">Send the request</button>
+  </form>
+</dialog>
 <div class="conv-plein" id="conv-plein" role="dialog" aria-modal="true" aria-label="Request" hidden></div>
 </body>
 </html>
