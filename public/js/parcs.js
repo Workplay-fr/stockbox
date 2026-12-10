@@ -1,4 +1,5 @@
 // StockBox Parc d'activités : plan du parc, cellules libres et demande de visite. Tout vient de /api/parc (Nexudus).
+import { blocSuite, ouvrirCompte } from "./comptes.js?v=20261210104152";
 const EN = document.documentElement.lang === "en";
 const L = (fr, en) => (EN ? en : fr);
 const LOC = EN ? "en-GB" : "fr-FR";
@@ -167,6 +168,7 @@ $("#v-form").addEventListener("submit", async e => {
     const lisible = quand.toLocaleString(LOC, { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     $("#v-merci-texte").textContent = L(`Rendez-vous ${lisible}${d.cellule ? `, cellule ${d.cellule}` : ""}. L'équipe du parc vous confirme la visite par e-mail.`,
       `See you on ${lisible}${d.cellule ? `, unit ${d.cellule}` : ""}. The site team will confirm the visit by email.`);
+    if (!$("#v-merci .cc-fin")) $("#v-merci").append(blocSuite("pro", true));
     $("#v-form").hidden = true; $("#v-merci").hidden = false;
   } catch (er) { ko(er.message); }
   b.disabled = false; b.textContent = avant;
@@ -174,7 +176,7 @@ $("#v-form").addEventListener("submit", async e => {
 
 document.addEventListener("click", e => {
   const v = e.target.closest("[data-visite]"); if (v) { ouvrirVisite(v.dataset.visite || ""); return; }
-  const d = e.target.closest("[data-demo]"); if (d) ouvrirDemo(d);
+  const d = e.target.closest("[data-demo]"); if (d) ouvrirCompte("pro", d);
 });
 
 charger();
